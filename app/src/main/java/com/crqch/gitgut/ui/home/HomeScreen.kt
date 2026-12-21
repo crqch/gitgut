@@ -61,7 +61,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.crqch.gitgut.BuildConfig
 import com.crqch.gitgut.config.ThemePreset
 import com.crqch.gitgut.config.WidgetConfig
@@ -149,7 +149,7 @@ fun HomeScreen() {
             font = WidgetFont.PLUS_JAKARTA_SANS,
             showCaption = true,
             cornerRadiusDp = 22,
-            paddingDp = 12,
+            paddingDp = 10,
         )
     }
     val demoData = remember(demoConfig, today) {
@@ -165,7 +165,7 @@ fun HomeScreen() {
             loadAvatar = true,
         )
     }
-    val demoSize = if (demoType == WidgetType.GRAPH) PreviewSizes.graph[1] else PreviewSizes.number[2]
+    val demoSize = if (demoType == WidgetType.GRAPH) PreviewSizes.graph[0] else PreviewSizes.number[2]
 
     fun pinWidget(type: WidgetType) {
         val receiver = if (type == WidgetType.GRAPH) ContributionGraphWidgetReceiver::class.java else NumberWidgetReceiver::class.java
@@ -190,7 +190,7 @@ fun HomeScreen() {
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding).testTag("home-list"),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -293,19 +293,6 @@ fun HomeScreen() {
                             backdrop = if (demoDark) PreviewBackdrop.default else PreviewBackdrop.light,
                             framePadding = 16.dp,
                         )
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.42f),
-                            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
-                        ) {
-                            Text(
-                                text = "DEMO",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
                     }
                 }
             }

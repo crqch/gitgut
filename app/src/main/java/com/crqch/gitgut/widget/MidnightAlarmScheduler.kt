@@ -1,5 +1,6 @@
 package com.crqch.gitgut.widget
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -11,6 +12,7 @@ import java.time.ZonedDateTime
 object MidnightAlarmScheduler {
     private const val REQUEST_CODE = 4201
 
+    @SuppressLint("MissingPermission")
     fun scheduleNext(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val now = ZonedDateTime.now()

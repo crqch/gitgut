@@ -179,9 +179,9 @@ fun WidgetCanvas(
                         modifier = Modifier.fillMaxWidth().height(headerH),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (showAvatar && avatarBitmap != null) {
+                        if (showAvatar) {
                             Image(
-                                bitmap = avatarBitmap,
+                                bitmap = avatarBitmap!!,
                                 contentDescription = null,
                                 modifier = Modifier.size(with(density) { graphLayout.avatarSizePx.toDp() }),
                                 contentScale = ContentScale.Crop,
@@ -277,57 +277,82 @@ fun WidgetCanvas(
             }
         }
     } else if (numberLayout != null) {
+        val numberMessage = remember(widthPx, heightPx, data, numberLayout) {
+            val message = data.emptyMessage ?: return@remember null
+            GridBitmapRenderer.renderMessage(
+                context = context,
+                message = message,
+                widthPx = numberLayout.content.width,
+                heightPx = numberLayout.content.height,
+                theme = data.theme,
+                font = data.font,
+                density = densityScale,
+            )?.asImageBitmap()
+        }
         Box(modifier = root, contentAlignment = Alignment.Center) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(data.config.paddingDp.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
+            if (numberMessage != null) {
+                Image(
+                    bitmap = numberMessage,
+                    contentDescription = null,
                     modifier = Modifier
-                        .width(with(density) { numberLayout.numberArea.width.toDp() })
-                        .height(with(density) { numberLayout.numberArea.height.toDp() }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val shiftDp = with(density) { numberLayout.opticalShiftPx.toDp() }
-                    BasicText(
-                        text = data.totalText,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.graphicsLayer { translationY = with(density) { shiftDp.toPx() } },
-                        style = TextStyle(
-                            fontFamily = family,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = with(density) { numberLayout.numberFontPx.toSp() },
-                            color = Color(parseHexColor(data.theme.colors.accent)),
-                            letterSpacing = 0.sp,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        .padding(data.config.paddingDp.dp)
+                        .size(
+                            with(density) { numberLayout.content.width.toDp() },
+                            with(density) { numberLayout.content.height.toDp() },
                         ),
-                    )
-                }
-                if (numberLayout.showCaption && numberLayout.captionHeightPx > 0) {
-                    if (numberLayout.captionGapPx > 0) {
-                        Spacer(Modifier.height(with(density) { numberLayout.captionGapPx.toDp() }))
-                    }
+                    contentScale = ContentScale.FillBounds,
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(data.config.paddingDp.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Box(
                         modifier = Modifier
-                            .width(with(density) { numberLayout.content.width.toDp() })
-                            .height(with(density) { numberLayout.captionHeightPx.toDp() }),
+                            .width(with(density) { numberLayout.numberArea.width.toDp() })
+                            .height(with(density) { numberLayout.numberArea.height.toDp() }),
                         contentAlignment = Alignment.Center,
                     ) {
                         BasicText(
-                            text = "contributions",
+                            text = data.totalText,
                             maxLines = 1,
                             softWrap = false,
+                            modifier = Modifier.graphicsLayer { translationY = numberLayout.opticalShiftPx },
                             style = TextStyle(
                                 fontFamily = family,
-                                fontWeight = FontWeight.Normal,
-                                fontSize = with(density) { numberLayout.captionFontPx.toSp() },
-                                color = Color(applyAlpha(parseHexColor(data.theme.colors.text), 0.72f)),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = with(density) { numberLayout.numberFontPx.toSp() },
+                                color = Color(parseHexColor(data.theme.colors.accent)),
                                 letterSpacing = 0.sp,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
+                    }
+                    if (numberLayout.showCaption && numberLayout.captionHeightPx > 0) {
+                        if (numberLayout.captionGapPx > 0) {
+                            Spacer(Modifier.height(with(density) { numberLayout.captionGapPx.toDp() }))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(with(density) { numberLayout.content.width.toDp() })
+                                .height(with(density) { numberLayout.captionHeightPx.toDp() }),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = "contributions",
+                                maxLines = 1,
+                                softWrap = false,
+                                style = TextStyle(
+                                    fontFamily = family,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = with(density) { numberLayout.captionFontPx.toSp() },
+                                    color = Color(applyAlpha(parseHexColor(data.theme.colors.text), 0.72f)),
+                                    letterSpacing = 0.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
                     }
                 }
             }

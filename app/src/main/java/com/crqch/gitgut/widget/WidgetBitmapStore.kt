@@ -45,7 +45,7 @@ object WidgetBitmapStore {
                     file.delete()
                     tmp.renameTo(file)
                 }
-                val version = "${file.length()}_${file.lastModified()}_${bitmap.generationIdCompat()}"
+                val version = "${file.lastModified()}_${System.nanoTime()}"
                 Uri.Builder()
                     .scheme("content")
                     .authority(authority(context))
@@ -72,12 +72,6 @@ object WidgetBitmapStore {
         dir(context).listFiles()?.forEach { file ->
             if (file.isFile && file.lastModified() < cutoff) file.delete()
         }
-    }
-
-    private fun Bitmap.generationIdCompat(): Long = try {
-        generationId.toLong()
-    } catch (_: Throwable) {
-        0L
     }
 }
 
@@ -112,15 +106,15 @@ class WidgetImageProvider : ContentProvider() {
         val columns = projection?.takeIf { it.isNotEmpty() }
             ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         val cursor = MatrixCursor(columns)
-        cursor.addRow(
-            columns.map { column ->
-                when (column) {
-                    OpenableColumns.DISPLAY_NAME -> file.name
-                    OpenableColumns.SIZE -> file.length()
-                    else -> null
-                }
-            }.toTypedArray(),
-        )
+        val row = arrayOfNulls<Any?>(columns.size)
+        columns.forEachIndexed { index, column ->
+            row[index] = when (column) {
+                OpenableColumns.DISPLAY_NAME -> file.name
+                OpenableColumns.SIZE -> file.length()
+                else -> null
+            }
+        }
+        cursor.addRow(row)
         return cursor
     }
 

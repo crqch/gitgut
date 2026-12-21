@@ -125,18 +125,25 @@ class ContributionRepository(
                 UserRefreshResult.Success(calendar, avatarUpdated)
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                val cached = CalendarCache.read(context, username)
+                val message = when {
+                    e is GitHubException.Network && cached == null -> "Offline — no cached data yet"
+                    e is ContributionParseException && cached == null ->
+                        "GitHub changed its calendar page; try again later"
+                    else -> e.friendlyMessage(username)
+                }
                 val status = UserStatus(
                     username = username,
                     lastAttemptAt = now,
                     lastSuccessAt = previous?.lastSuccessAt,
                     errorKind = e.errorKind(),
-                    errorMessage = e.friendlyMessage(username),
+                    errorMessage = message,
                 )
                 StatusStore.write(context, status)
                 UserRefreshResult.Failure(
                     username = username,
                     error = e,
-                    cached = CalendarCache.read(context, username),
+                    cached = cached,
                     status = status,
                 )
             }

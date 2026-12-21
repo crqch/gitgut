@@ -12,6 +12,14 @@
 }
 -keep,includedescriptorclasses class com.crqch.gitgut.**$$serializer { *; }
 
+# Keep serialized model and enum names stable across app updates (cached JSON + widget settings).
+-keep class com.crqch.gitgut.config.WidgetConfig { *; }
+-keep class com.crqch.gitgut.config.ColorSet { *; }
+-keep enum com.crqch.gitgut.config.** { *; }
+-keep class com.crqch.gitgut.data.UserStatus { *; }
+-keep class com.crqch.gitgut.data.CachedCalendarDto { *; }
+-keep class com.crqch.gitgut.data.CachedDayDto { *; }
+
 # WorkManager instantiates workers by reflection.
 -keep class * extends androidx.work.ListenableWorker {
     public <init>(...);

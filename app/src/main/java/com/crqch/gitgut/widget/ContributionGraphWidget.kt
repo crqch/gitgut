@@ -8,8 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.glance.GlanceId
-import androidx.glance.appwidget.AppWidgetId
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
@@ -23,7 +23,7 @@ class ContributionGraphWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val appWidgetId = (id as AppWidgetId).appWidgetId
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val initial = withContext(Dispatchers.IO) {
             WidgetDataLoader.load(context, appWidgetId, WidgetType.GRAPH)
         }
@@ -44,7 +44,7 @@ class ContributionGraphWidget : GlanceAppWidget() {
     }
 
     override suspend fun onDelete(context: Context, glanceId: GlanceId) {
-        val appWidgetId = (glanceId as? AppWidgetId)?.appWidgetId ?: return
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
         WidgetCleanup.cleanup(context, appWidgetId)
     }
 }

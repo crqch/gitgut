@@ -17,10 +17,10 @@ enum class WidgetFont(
     val displayName: String,
     val licenseName: String,
     val licenseAsset: String,
-    @FontRes val regularRes: Int,
-    @FontRes val boldRes: Int,
-    @FontRes val familyRes: Int,
-    @LayoutRes val layoutRes: Int,
+    @param:FontRes val regularRes: Int,
+    @param:FontRes val boldRes: Int,
+    @param:FontRes val familyRes: Int,
+    @param:LayoutRes val layoutRes: Int,
 ) {
     PLUS_JAKARTA_SANS(
         id = "plus_jakarta_sans",

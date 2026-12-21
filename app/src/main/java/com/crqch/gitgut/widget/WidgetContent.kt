@@ -244,9 +244,9 @@ private fun HeaderRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.Start,
     ) {
-        if (showAvatar && avatarBitmap != null) {
+        if (showAvatar) {
             Image(
-                provider = ImageProvider(avatarBitmap),
+                provider = ImageProvider(avatarBitmap!!),
                 contentDescription = null,
                 modifier = GlanceModifier.size((layout.avatarSizePx / density).dp),
                 contentScale = ContentScale.Crop,
@@ -325,6 +325,28 @@ fun NumberWidgetContent(
         )
     }
 
+    val messageUri = remember(widthPx, heightPx, data, layout) {
+        val message = data.emptyMessage ?: return@remember null
+        val bitmap = GridBitmapRenderer.renderMessage(
+            context = context,
+            message = message,
+            widthPx = layout.content.width,
+            heightPx = layout.content.height,
+            theme = data.theme,
+            font = data.font,
+            density = density,
+        ) ?: return@remember null
+        val uri = WidgetBitmapStore.save(
+            context = context,
+            appWidgetId = appWidgetId,
+            widthPx = bitmap.width,
+            heightPx = bitmap.height,
+            bitmap = bitmap,
+        )
+        bitmap.recycle()
+        uri
+    }
+
     val rootModifier = GlanceModifier
         .fillMaxSize()
         .background(ColorProvider(Color(data.theme.backgroundArgb)))
@@ -337,7 +359,16 @@ fun NumberWidgetContent(
             modifier = GlanceModifier.fillMaxSize().padding(data.config.paddingDp.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Column(
+            if (messageUri != null && layout.content.width > 0 && layout.content.height > 0) {
+                Image(
+                    provider = ImageProvider(messageUri),
+                    contentDescription = null,
+                    modifier = GlanceModifier
+                        .width((layout.content.width / density).dp)
+                        .height((layout.content.height / density).dp),
+                    contentScale = ContentScale.FillBounds,
+                )
+            } else Column(
                 modifier = GlanceModifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalAlignment = Alignment.CenterHorizontally,

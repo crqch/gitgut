@@ -97,10 +97,10 @@ class WidgetConfigViewModel(
     private val app: Application,
     private val appWidgetId: Int,
     private val widgetType: WidgetType,
+    private val repository: ContributionRepository = ContributionRepository(),
 ) : ViewModel() {
 
     private val store = WidgetConfigStore(app)
-    private val repository = ContributionRepository()
     private val cachedCalendars = LinkedHashMap<String, ContributionCalendar>()
     private val issues = LinkedHashMap<String, UserIssue>()
     private val fetching = HashSet<String>()
@@ -118,7 +118,7 @@ class WidgetConfigViewModel(
                 appWidgetId = appWidgetId,
                 widgetType = widgetType,
                 config = clean,
-                previewSizeIndex = if (widgetType == WidgetType.GRAPH) 1 else 2,
+                previewSizeIndex = if (widgetType == WidgetType.GRAPH) 0 else 2,
                 configured = existing != null,
                 previewOnly = previewOnly,
             )

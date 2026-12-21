@@ -7,6 +7,6 @@
     android:fontFamily="@font/fira_code"
     android:gravity="center_vertical|start"
     android:includeFontPadding="false"
-    android:singleLine="true"
+    android:maxLines="1"
     android:textColor="#FFFFFFFF"
     android:textSize="14sp" />

@@ -3,6 +3,7 @@
     android:configure="com.crqch.gitgut.ui.config.WidgetConfigActivity"
     android:description="@string/widget_number_description"
     android:initialLayout="@layout/widget_loading"
+    android:previewImage="@drawable/widget_number_preview"
     android:minHeight="40dp"
     android:minResizeHeight="40dp"
     android:minResizeWidth="40dp"

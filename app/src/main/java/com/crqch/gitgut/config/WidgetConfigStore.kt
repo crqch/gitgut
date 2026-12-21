@@ -1,5 +1,6 @@
 package com.crqch.gitgut.config
 
+import android.annotation.SuppressLint
 import android.content.Context
 
 /**
@@ -15,12 +16,14 @@ class WidgetConfigStore(context: Context) {
         return WidgetConfigCodec.decode(raw)
     }
 
+    @SuppressLint("ApplySharedPref")
     fun save(appWidgetId: Int, config: WidgetConfig): WidgetConfig {
         val clean = WidgetConfigCodec.sanitize(config)
         prefs.edit().putString(key(appWidgetId), WidgetConfigCodec.encode(clean)).commit()
         return clean
     }
 
+    @SuppressLint("ApplySharedPref")
     fun delete(appWidgetId: Int) {
         prefs.edit().remove(key(appWidgetId)).commit()
     }
