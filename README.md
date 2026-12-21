@@ -55,7 +55,7 @@ Actual Glance `RemoteViews` renders (captured from Robolectric native graphics i
 - Tapping either widget enqueues an immediate refresh; cached data stays visible while it runs.
 
 ### App & configuration
-- Compose Material 3 home screen explains setup, shows an interactive demo (graph/number toggle + light/dark toggle) using deterministic synthetic data for `@octocat`, and pins widgets with `AppWidgetManager.requestPinAppWidget`. It also lists configured widgets with an **Edit** shortcut.
+- Compose Material 3 home screen explains setup, shows an interactive demo (graph/number toggle + light/dark toggle) using deterministic synthetic data for `@octocat`, and pins widgets with `AppWidgetManager.requestPinAppWidget`. A success callback opens the configuration screen right after pinning (the launcher does not do this for pin requests), and the app lists every live widget — including unconfigured ones with a **Configure** shortcut — with **Edit** for configured widgets.
 - Material 3 configuration screen with theme tiles, custom HSV color picker (saturation/value pad, hue bar, hex input, theme swatches), horizontal font picker with live font previews, switches/sliders, and a pinned live preview.
 - Per-widget settings are stored in `SharedPreferences` as versioned JSON under `widget_<appWidgetId>`; saving updates the widget immediately.
 - Removing a widget deletes its settings, cancels its WorkManager jobs, removes its generated bitmaps, prunes caches for users no longer used by any widget, and cancels the midnight alarm when the last widget is removed.
@@ -161,7 +161,7 @@ Requirements: JDK 17+ (built with JDK 21), Android SDK with platform **37.2** (A
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 ./gradlew assembleDebug        # debug APK → app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest    # 72 JVM/Robolectric tests
+./gradlew testDebugUnitTest    # 74 JVM/Robolectric tests
 ./gradlew lintDebug            # Android lint (0 errors)
 ./gradlew assembleRelease      # R8-minified, resource-shrunk release APK
 ```
@@ -183,7 +183,7 @@ Screenshots are real Compose renders via Robolectric Native Graphics + Roborazzi
 # PNGs land in app/build/outputs/roborazzi/
 ```
 
-Test coverage (72 tests, all passing):
+Test coverage (74 tests, all passing):
 
 - **Parser:** current table markup, legacy SVG rects, entities/single-quoted attributes, count variants, duplicate dates, missing tooltips, markup change, empty page.
 - **Math:** totals, multi-user merge and level recomputation, locale formatting, username validation, possessive/title edge cases, 53-week grid alignment, partial first/last weeks.
@@ -191,7 +191,7 @@ Test coverage (72 tests, all passing):
 - **Config:** JSON round-trip, corrupt/unknown JSON, sanitization/clamping, hex colors, per-widget store isolation, theme resolution (presets, AMOLED, transparency, custom).
 - **Data layer:** refresh success/failure with cache retention, 404/network/rate-limit/parse/invalid-username handling, avatar failure isolation, pruning, loader merge/empty/error states, ContentProvider PNG serving and path validation.
 - **Widget lifecycle:** cleanup deletes only the removed widget's settings/work/files, prunes unused users, cancels the midnight alarm when the last widget is removed; periodic scheduling and next-midnight calculation.
-- **Config ViewModel + Compose UI:** empty default user list, live preview updates for users/title/theme/font/colors/elements, validation errors, save persistence and WorkManager scheduling, cancel callback.
+- **Config ViewModel + Compose UI:** empty default user list, live preview updates for users/title/theme/font/colors/elements, validation errors, save persistence and WorkManager scheduling, cancel callback, and the widget-pin callback receiver opening the config activity with the new appWidgetId.
 - **Real Glance render tests:** composes actual Glance `RemoteViews` and draws them through Robolectric native graphics for graph 4×1, graph 4×2 with month labels, number 2×2, and empty states; asserts title, total, grid, month-label, number, caption, and message pixels.
 
 ### Live data check
@@ -211,7 +211,7 @@ During development the real client was exercised against a live public GitHub pr
 ## Review APK
 
 - File: `gitgut-0.1.0-release.apk` (private `kalma-review` repo, `builds/`)
-- Package: `com.crqch.gitgut` · versionName `0.1.0` · versionCode `2`
-- Size: 2,776,699 bytes (2.78 MB) · SHA-256: `50753903af795735b4fb6dd172a248772821423493430f5a15f6b30883375641`
+- Package: `com.crqch.gitgut` · versionName `0.1.0` · versionCode `3`
+- Size: 2,776,823 bytes (2.78 MB) · SHA-256: `bfe01489a6997739c3932ea426c0ed33403e5f46bcf1c4e8e2eb01127d427720`
 - R8-minified + resource-shrunk release build, APK Signature Scheme v2, signed with the local Android debug certificate (`852b7b25d065242be43d07ff495eee5db917969aebc8aba5d8fa770170c447d3`); minSdk 26, targetSdk 37, compileSdk 37.2.
-- Not installed on physical hardware from this build environment; verified with `aapt2 dump badging`, `apksigner verify`, lint, 72 unit/Robolectric tests, and real Glance RemoteViews renders.
+- Not installed on physical hardware from this build environment; verified with `aapt2 dump badging`, `apksigner verify`, lint, 74 unit/Robolectric tests, and real Glance RemoteViews renders.

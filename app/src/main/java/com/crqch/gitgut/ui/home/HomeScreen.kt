@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,6 +84,7 @@ import com.crqch.gitgut.ui.widgetpreview.PreviewSizes
 import com.crqch.gitgut.ui.widgetpreview.WidgetPreviewFrame
 import com.crqch.gitgut.widget.ContributionGraphWidgetReceiver
 import com.crqch.gitgut.widget.NumberWidgetReceiver
+import com.crqch.gitgut.widget.WidgetPinReceiver
 import com.crqch.gitgut.widget.WidgetDataLoader
 import com.crqch.gitgut.widget.WidgetRefreshScheduler
 import java.time.LocalDate
@@ -107,15 +107,29 @@ private data class ConfiguredWidget(
     val type: WidgetType,
     val title: String,
     val userCount: Int,
+    val configured: Boolean,
 )
 
 private fun loadConfiguredWidgets(context: Context): List<ConfiguredWidget> {
     val store = WidgetConfigStore(context)
-    val live = runCatching { WidgetRefreshScheduler.liveWidgetIds(context) }.getOrDefault(emptyList()).toSet()
-    return store.allWidgetIds().mapNotNull { id ->
-        if (live.isNotEmpty() && id !in live) return@mapNotNull null
-        val config = store.get(id) ?: return@mapNotNull null
-        ConfiguredWidget(id = id, type = config.type, title = config.title(), userCount = config.users.size)
+    val manager = AppWidgetManager.getInstance(context)
+    val live = runCatching { WidgetRefreshScheduler.liveWidgetIds(context) }.getOrDefault(emptyList())
+    val ids = (live + store.allWidgetIds()).distinct()
+    return ids.mapNotNull { id ->
+        val config = store.get(id)
+        val providerClass = runCatching { manager.getAppWidgetInfo(id)?.provider?.className }.getOrNull()
+        val liveType = when (providerClass) {
+            NumberWidgetReceiver::class.java.name -> WidgetType.NUMBER
+            ContributionGraphWidgetReceiver::class.java.name -> WidgetType.GRAPH
+            else -> null
+        }
+        if (config == null && liveType == null) return@mapNotNull null
+        val type = config?.type ?: liveType ?: WidgetType.GRAPH
+        if (config != null) {
+            ConfiguredWidget(id, type, config.title(), config.users.size, configured = true)
+        } else {
+            ConfiguredWidget(id, type, "Not configured", 0, configured = false)
+        }
     }
 }
 
@@ -172,7 +186,11 @@ fun HomeScreen() {
         val manager = AppWidgetManager.getInstance(context)
         val component = ComponentName(context, receiver)
         if (manager.isRequestPinAppWidgetSupported) {
-            val requested = manager.requestPinAppWidget(component, null, null)
+            val requested = manager.requestPinAppWidget(
+                component,
+                null,
+                WidgetPinReceiver.pendingIntent(context),
+            )
             if (!requested) {
                 scope.launch {
                     snackbarHostState.showSnackbar("Open your home screen, long-press, and choose Widgets → Gitgut.")
@@ -206,29 +224,6 @@ fun HomeScreen() {
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    Spacer(Modifier.weight(1f))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = "No login",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
                 }
             }
 
@@ -363,10 +358,19 @@ fun HomeScreen() {
                                     Column(Modifier.weight(1f)) {
                                         Text(widget.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                                         Text(
-                                            text = (if (widget.type == WidgetType.GRAPH) "Graph" else "Number") +
-                                                " · " + widget.userCount + if (widget.userCount == 1) " user" else " users",
+                                            text = (if (widget.type == WidgetType.GRAPH) "Graph" else "Number") + " · " +
+                                                if (widget.configured) {
+                                                    widget.userCount.toString() +
+                                                        if (widget.userCount == 1) " user" else " users"
+                                                } else {
+                                                    "Tap to set up"
+                                                },
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (widget.configured) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
                                         )
                                     }
                                     TextButton(
@@ -377,7 +381,7 @@ fun HomeScreen() {
                                             }
                                             context.startActivity(intent)
                                         },
-                                    ) { Text("Edit") }
+                                    ) { Text(if (widget.configured) "Edit" else "Configure") }
                                 }
                             }
                         }

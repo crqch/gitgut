@@ -83,7 +83,7 @@ object WidgetDataLoader {
 
         val emptyMessage = when {
             config.users.isEmpty() ->
-                if (configured) "Add a GitHub username in widget settings" else "Configure this widget to get started"
+                if (configured) "Add a GitHub username in widget settings" else "Tap to configure this widget"
             calendars.isEmpty() ->
                 issues.firstOrNull()?.message ?: "No data yet — tap to refresh"
             else -> null

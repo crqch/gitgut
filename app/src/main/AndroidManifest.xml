@@ -62,6 +62,10 @@
         </receiver>
 
         <receiver
+            android:name=".widget.WidgetPinReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.WidgetSystemReceiver"
             android:exported="true">
             <intent-filter>

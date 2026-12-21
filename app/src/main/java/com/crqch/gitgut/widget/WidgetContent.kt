@@ -1,5 +1,6 @@
 package com.crqch.gitgut.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableString
@@ -17,6 +18,11 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.action
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.ImageProvider
@@ -41,6 +47,7 @@ import com.crqch.gitgut.R
 import com.crqch.gitgut.config.WidgetFont
 import com.crqch.gitgut.config.applyAlpha
 import com.crqch.gitgut.config.parseHexColor
+import com.crqch.gitgut.ui.config.WidgetConfigActivity
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -72,6 +79,23 @@ private fun textRemoteViews(
         rv.setViewPadding(id, 0, paddingTop, 0, paddingBottom)
     }
     return rv
+}
+
+@Composable
+private fun widgetClickAction(
+    data: WidgetRenderData,
+    appWidgetId: Int,
+    onClick: () -> Unit,
+): Action = if (data.config.users.isEmpty()) {
+    actionStartActivity(
+        WidgetConfigActivity::class.java,
+        actionParametersOf(
+            ActionParameters.Key<Int>(AppWidgetManager.EXTRA_APPWIDGET_ID) to appWidgetId,
+            ActionParameters.Key<Boolean>(WidgetConfigActivity.EXTRA_EDIT_MODE) to true,
+        ),
+    )
+} else {
+    action(key = "refresh-$appWidgetId") { onClick() }
 }
 
 @Composable
@@ -161,7 +185,7 @@ fun GraphWidgetContent(
         .fillMaxSize()
         .background(ColorProvider(Color(data.theme.backgroundArgb)))
         .cornerRadius(data.config.cornerRadiusDp.dp)
-        .clickable(key = "refresh-$appWidgetId") { onClick() }
+        .clickable(widgetClickAction(data, appWidgetId, onClick))
         .semantics { contentDescription = data.contentDescription }
 
     Box(modifier = rootModifier, contentAlignment = Alignment.TopStart) {
@@ -351,7 +375,7 @@ fun NumberWidgetContent(
         .fillMaxSize()
         .background(ColorProvider(Color(data.theme.backgroundArgb)))
         .cornerRadius(data.config.cornerRadiusDp.dp)
-        .clickable(key = "refresh-$appWidgetId") { onClick() }
+        .clickable(widgetClickAction(data, appWidgetId, onClick))
         .semantics { contentDescription = data.contentDescription }
 
     Box(modifier = rootModifier, contentAlignment = Alignment.Center) {
