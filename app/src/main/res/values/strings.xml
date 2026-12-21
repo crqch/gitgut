@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Gitgut</string>
+    <string name="widget_graph_label">Contributions</string>
+    <string name="widget_graph_description">GitHub contribution graph for one or more public profiles</string>
+    <string name="widget_number_label">Contributions · Number</string>
+    <string name="widget_number_description">GitHub contribution total as a large number</string>
+</resources>
