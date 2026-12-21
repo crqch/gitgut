@@ -25,5 +25,21 @@
     public <init>(...);
 }
 
+# WorkManager initializes its Room database (WorkDatabase_Impl) via reflection at app startup
+# (androidx.startup -> WorkManagerInitializer). R8 full mode under AGP 9 can strip the generated
+# no-arg constructor, which crashes the release app before the first activity starts.
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    *;
+}
+
 # Glance receivers are referenced from the manifest.
 -keep class com.crqch.gitgut.widget.** extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
+
+# Glance keys receivers to providers by GlanceAppWidget::class.java.canonicalName. Without keeping
+# the two widget classes separate and named, R8 full mode merges them into one class and
+# updateAll()/preview lookups can no longer tell the graph and number widgets apart.
+-keep class com.crqch.gitgut.widget.ContributionGraphWidget { *; }
+-keep class com.crqch.gitgut.widget.NumberWidget { *; }

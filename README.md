@@ -166,11 +166,11 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 ./gradlew assembleRelease      # R8-minified, resource-shrunk release APK
 ```
 
-Toolchain: Gradle 9.9.4 (wrapper) · AGP 9.5.3 with built-in Kotlin · Kotlin 2.2.21 (Compose + serialization compiler plugins) · Compose BOM 2026.12.00 (Compose 1.13.1, Material 3 1.5.0) · Glance 1.2.0 · WorkManager 2.10.0 · kotlinx.serialization 1.9.0.
+Toolchain: Gradle 9.9.4 (wrapper) · AGP 9.5.3 with built-in Kotlin · Kotlin 2.2.21 (Compose + serialization compiler plugins) · Compose BOM 2026.12.00 (Compose 1.13.1, Material 3 1.5.0) · Glance 1.2.0 · WorkManager 2.12.0 · kotlinx.serialization 1.9.0.
 
 ### Release signing
 
-`assembleRelease` enables R8 minification and resource shrinking. Review builds are signed with the local Android debug keystore so the APK installs directly; replace `signingConfig` in `app/build.gradle.kts` with a private release keystore for distribution. R8 keep rules cover kotlinx.serialization models/serializers, WorkManager workers, Glance receivers, and manifest components.
+`assembleRelease` enables R8 minification and resource shrinking. Review builds are signed with the local Android debug keystore so the APK installs directly; replace `signingConfig` in `app/build.gradle.kts` with a private release keystore for distribution. R8 keep rules cover kotlinx.serialization models/serializers, WorkManager workers, Glance receivers, and manifest components. They also preserve WorkManager's generated Room database constructor (`WorkDatabase_Impl`) — which `androidx.startup` needs via reflection at app launch — and keep `ContributionGraphWidget` and `NumberWidget` as distinct named classes so Glance's class-name provider lookup never conflates them.
 
 ### Screenshots & tests
 
@@ -212,6 +212,6 @@ During development the real client was exercised against `https://github.com/use
 
 - File: `gitgut-1.0.0-release.apk` (private `kalma-review` repo, `builds/`)
 - Package: `com.crqch.gitgut` · versionName `1.0.0` · versionCode `1`
-- Size: 2,132,724 bytes (2.13 MB) · SHA-256: `56b3daa413312480028ba667f7f3ab8bfb692285ef17ae08e41617a2a342598f`
+- Size: 2,775,031 bytes (2.77 MB) · SHA-256: `1f6ecff2c8c16632d4589dc2b3205ab69550070ccff8ac88620d79d0895dbed5`
 - R8-minified + resource-shrunk release build, APK Signature Scheme v2, signed with the local Android debug certificate (`852b7b25d065242be43d07ff495eee5db917969aebc8aba5d8fa770170c447d3`); minSdk 26, targetSdk 37, compileSdk 37.2.
 - Not installed on physical hardware from this build environment; verified with `aapt2 dump badging`, `apksigner verify`, lint, 71 unit/Robolectric tests, and real Glance RemoteViews renders.
