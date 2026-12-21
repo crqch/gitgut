@@ -7,10 +7,12 @@ import kotlin.math.roundToInt
 
 /**
  * Pixel-exact geometry for the 7 × weeks contribution grid inside an available rectangle.
- * Every cell is the same size (within one pixel, since leftover pixels are distributed across
- * columns/rows), every gap is equal, and the grid fills the entire rectangle edge-to-edge.
- * Cells are square when the rectangle has the grid's natural aspect ratio (e.g. the default 4×1
- * widget) and stretch uniformly when a widget is resized taller so there is no dead space.
+ * Cells are always square, every gap is equal, and the grid never exceeds the rectangle.
+ *
+ * The grid tries to keep all 53 week columns when square cells still fill most of the available
+ * area (e.g. the default 4×1 widget). When a widget is resized taller, it keeps square cells,
+ * fills the height, and shows fewer (most recent) week columns so the grid shrinks in width
+ * instead of turning into tall bars or leaving large empty bands.
  */
 data class GridGeometry(
     val columns: Int,
@@ -22,6 +24,8 @@ data class GridGeometry(
     val gapPx: Int,
     val gridWidthPx: Int,
     val gridHeightPx: Int,
+    val offsetXPx: Int = 0,
+    val offsetYPx: Int = 0,
 ) {
     val maxCellWidthPx: Int get() = cellWidthPx + if (extraWidthPx > 0) 1 else 0
     val maxCellHeightPx: Int get() = cellHeightPx + if (extraHeightPx > 0) 1 else 0
@@ -36,16 +40,19 @@ data class GridGeometry(
 }
 
 object GridGeometryCalculator {
-    /** Gap as a fraction of the smaller cell dimension; roughly matches scarf005/gc's packing. */
+    /** Gap as a fraction of the cell size; roughly matches scarf005/gc's tight packing. */
     const val GAP_RATIO = 0.22f
 
     /**
-     * Fill [widthPx] × [heightPx] with [columns] × [rows] uniform cells and uniform gaps.
-     *
-     * Cell width and height are computed independently so the grid always reaches all four edges
-     * of the available rectangle. Any leftover pixels from integer division are spread one pixel
-     * at a time across the leading columns/rows, so cells stay uniform within a single pixel and
-     * nothing overflows. Returns an empty geometry if even 1 px cells cannot fit.
+     * Minimum fraction of both available dimensions that all 53 week columns must fill with
+     * square cells before we keep the full year visible. Below this, the grid keeps squares and
+     * shows fewer recent weeks so it can fill the widget height instead of leaving dead space.
+     */
+    const val FULL_YEAR_FILL_THRESHOLD = 0.70
+
+    /**
+     * Fit square cells into [widthPx] × [heightPx] with uniform gaps, never overflowing.
+     * [columns] is the number of week columns to render (most recent weeks are used).
      */
     fun compute(
         widthPx: Int,
@@ -57,8 +64,34 @@ object GridGeometryCalculator {
         require(columns > 0 && rows > 0) { "columns and rows must be positive" }
         val width = widthPx.coerceAtLeast(0)
         val height = heightPx.coerceAtLeast(0)
-        if (width < columns || height < rows) return empty(columns, rows)
+        if (width < 1 || height < 1) return empty(columns, rows)
 
+        val full = fitColumns(width, height, columns, rows, gapRatio)
+        if (full != null && full.second >= FULL_YEAR_FILL_THRESHOLD) return full.first
+
+        // Taller/narrower widget: keep square cells, shrink the visible week columns until the
+        // grid fills both dimensions as tightly as possible.
+        var best: Pair<GridGeometry, Double>? = null
+        for (candidateColumns in columns downTo 1) {
+            val fit = fitColumns(width, height, candidateColumns, rows, gapRatio) ?: continue
+            val (geometry, fill) = fit
+            val current = best
+            if (current == null || fill > current.second + 1e-6) {
+                best = fit
+            }
+        }
+        return best?.first ?: empty(columns, rows)
+    }
+
+    /** Returns geometry + how much of both dimensions it fills (0..1), or null if impossible. */
+    private fun fitColumns(
+        width: Int,
+        height: Int,
+        columns: Int,
+        rows: Int,
+        gapRatio: Float,
+    ): Pair<GridGeometry, Double>? {
+        if (width < columns || height < rows) return null
         val minPitch = min(width.toDouble() / columns, height.toDouble() / rows)
         var gap = if (minPitch < 2.5) {
             0
@@ -70,23 +103,25 @@ object GridGeometryCalculator {
         }
         val availableWidth = width - (columns - 1) * gap
         val availableHeight = height - (rows - 1) * gap
-        if (availableWidth < columns || availableHeight < rows) return empty(columns, rows)
-
-        val baseWidth = availableWidth / columns
-        val extraWidth = availableWidth % columns
-        val baseHeight = availableHeight / rows
-        val extraHeight = availableHeight % rows
+        if (availableWidth < columns || availableHeight < rows) return null
+        val cell = min(availableWidth / columns, availableHeight / rows)
+        if (cell <= 0) return null
+        val gridWidth = columns * cell + (columns - 1) * gap
+        val gridHeight = rows * cell + (rows - 1) * gap
+        val fill = min(gridWidth.toDouble() / width, gridHeight.toDouble() / height)
         return GridGeometry(
             columns = columns,
             rows = rows,
-            cellWidthPx = baseWidth,
-            cellHeightPx = baseHeight,
-            extraWidthPx = extraWidth,
-            extraHeightPx = extraHeight,
+            cellWidthPx = cell,
+            cellHeightPx = cell,
+            extraWidthPx = 0,
+            extraHeightPx = 0,
             gapPx = gap,
-            gridWidthPx = width,
-            gridHeightPx = height,
-        )
+            gridWidthPx = gridWidth,
+            gridHeightPx = gridHeight,
+            offsetXPx = max(0, (width - gridWidth) / 2),
+            offsetYPx = max(0, (height - gridHeight) / 2),
+        ) to fill
     }
 
     private fun empty(columns: Int, rows: Int) = GridGeometry(
@@ -259,8 +294,12 @@ object WidgetLayoutCalculator {
 
         val bitmapWidth = if (geometry.isEmpty) 0 else geometry.gridWidthPx
         val bitmapHeight = if (geometry.isEmpty) 0 else geometry.gridHeightPx + monthLabelHeight + monthLabelGap
-        val bitmapLeft = gridArea.left
-        val bitmapTop = gridArea.top
+        val bitmapLeft = gridArea.left + geometry.offsetXPx
+        val bitmapTop = if (geometry.isEmpty) {
+            gridArea.top
+        } else {
+            gridArea.top + (gridArea.height - bitmapHeight) / 2
+        }
 
         val message = PixelRect(
             left = gridArea.left,

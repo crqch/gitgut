@@ -49,7 +49,7 @@ class GridGeometryTest {
     )
 
     @Test
-    fun gridFillsAvailableRectangleExactlyAcrossSizesAndDensities() {
+    fun squareGridFillsWidgetByShrinkingColumnsOnTallResizes() {
         for (density in listOf(1f, 1.5f, 2f, 2.625f, 3f)) {
             for ((name, dims) in widgetSizesDp) {
                 val widthPx = (dims.first * density).toInt()
@@ -58,27 +58,27 @@ class GridGeometryTest {
                 val g = layout.geometry
                 val ctx = "$name @${density}x (${widthPx}x$heightPx)"
                 assertFalse("$ctx should fit", g.isEmpty)
-                assertEquals(53, g.columns)
                 assertEquals(7, g.rows)
-
+                assertTrue("$ctx columns", g.columns in 1..53)
+                val availW = layout.gridArea.width
                 val availH = layout.gridArea.height - layout.monthLabelHeightPx - layout.monthLabelGapPx
-                // Edge-to-edge fill: the grid and bitmap use the entire allocated rectangle.
-                assertEquals("$ctx grid width", layout.gridArea.width, g.gridWidthPx)
-                assertEquals("$ctx grid height", availH, g.gridHeightPx)
-                assertEquals("$ctx bitmap left", layout.gridArea.left, layout.gridBitmapLeftPx)
-                assertEquals("$ctx bitmap top", layout.gridArea.top, layout.gridBitmapTopPx)
-                assertEquals("$ctx bitmap width", layout.gridArea.width, layout.gridBitmapWidthPx)
-                assertEquals("$ctx bitmap height", layout.gridArea.height, layout.gridBitmapHeightPx)
 
-                // Uniform cells (within 1 px) and uniform gaps; sums equal the available rectangle.
-                val widths = (0 until g.columns).map(g::columnWidth)
-                val heights = (0 until g.rows).map(g::rowHeight)
-                assertTrue("$ctx cell widths", widths.min() > 0 && widths.max() - widths.min() <= 1)
-                assertTrue("$ctx cell heights", heights.min() > 0 && heights.max() - heights.min() <= 1)
-                assertEquals(g.columns * g.cellWidthPx + g.extraWidthPx, widths.sum())
-                assertEquals(g.rows * g.cellHeightPx + g.extraHeightPx, heights.sum())
-                assertEquals(widths.sum() + 52 * g.gapPx, layout.gridArea.width)
-                assertEquals(heights.sum() + 6 * g.gapPx, availH)
+                // Square, uniform cells with uniform gaps; never overflow the grid area.
+                assertEquals("$ctx cells must be square", g.cellWidthPx, g.cellHeightPx)
+                assertTrue("$ctx cell positive", g.cellWidthPx > 0)
+                assertEquals(0, g.extraWidthPx)
+                assertEquals(0, g.extraHeightPx)
+                assertEquals(g.columns * g.cellWidthPx + (g.columns - 1) * g.gapPx, g.gridWidthPx)
+                assertEquals(7 * g.cellHeightPx + 6 * g.gapPx, g.gridHeightPx)
+                assertTrue("$ctx grid width", g.gridWidthPx <= availW)
+                assertTrue("$ctx grid height", g.gridHeightPx <= availH)
+                assertTrue(g.offsetXPx >= 0 && g.offsetYPx >= 0)
+                assertTrue(g.gridWidthPx + 2 * g.offsetXPx <= availW)
+                assertTrue(g.gridHeightPx + 2 * g.offsetYPx <= availH)
+                assertTrue(layout.gridBitmapLeftPx >= layout.gridArea.left)
+                assertTrue(layout.gridBitmapLeftPx + layout.gridBitmapWidthPx <= layout.gridArea.right)
+                assertTrue(layout.gridBitmapTopPx >= layout.gridArea.top)
+                assertTrue(layout.gridBitmapTopPx + layout.gridBitmapHeightPx <= layout.gridArea.bottom)
                 for (c in 0 until g.columns - 1) {
                     val gap = g.columnLeft(c + 1) - (g.columnLeft(c) + g.columnWidth(c))
                     assertEquals("$ctx horizontal gap at $c", g.gapPx, gap)
@@ -87,10 +87,6 @@ class GridGeometryTest {
                     val gap = g.rowTop(r + 1) - (g.rowTop(r) + g.rowHeight(r))
                     assertEquals("$ctx vertical gap at $r", g.gapPx, gap)
                 }
-                assertEquals(0, g.columnLeft(0))
-                assertEquals(0, g.rowTop(0))
-                assertEquals(layout.gridArea.width, g.columnLeft(g.columns - 1) + g.columnWidth(g.columns - 1))
-                assertEquals(availH, g.rowTop(g.rows - 1) + g.rowHeight(g.rows - 1))
 
                 // Header stays above the grid and never overlaps it.
                 if (layout.showHeader) {
@@ -106,33 +102,52 @@ class GridGeometryTest {
                     )
                     assertTrue(layout.gridArea.top >= layout.content.top + layout.headerHeightPx)
                 }
-                if (minOf(widths.min(), heights.min()) >= 3) assertTrue("$ctx gap for readable cells", g.gapPx > 0)
+                if (g.cellWidthPx >= 3) assertTrue("$ctx gap for readable cells", g.gapPx > 0)
+
+                // Once cells are readable, square cells must still fill most of the widget in both
+                // dimensions (no tall bars, no large dead bands).
+                if (availW >= 159 && availH >= 28) {
+                    val fillW = g.gridWidthPx.toDouble() / availW
+                    val fillH = g.gridHeightPx.toDouble() / availH
+                    assertTrue("$ctx fill height $fillH", fillH >= 0.75)
+                    // Width can only be filled with 53 columns when the widget is not wider than
+                    // the grid's natural 53:7 aspect ratio.
+                    if (availW.toDouble() / availH <= 7.6) {
+                        assertTrue("$ctx fill width $fillW", fillW >= 0.75)
+                    }
+                }
             }
         }
     }
 
     @Test
-    fun tallerWidgetsStretchCellsToFillInsteadOfLeavingDeadSpace() {
+    fun defaultWideWidgetKeepsAllWeeksAndTallResizeShrinksColumns() {
         val density = 2.625f
         val wide = layoutFor((320f * density).toInt(), (80f * density).toInt(), density).geometry
         val tall = layoutFor((320f * density).toInt(), (375f * density).toInt(), density).geometry
-        // 4×1 is close to the natural 53:7 aspect ratio, so cells are nearly square.
-        assertTrue(abs(wide.cellWidthPx - wide.cellHeightPx) <= 2)
-        // 4×5 must fill the height too: cells become tall rectangles rather than leaving white space.
-        assertTrue(tall.cellHeightPx > tall.cellWidthPx * 3)
-        assertEquals((320f * density).toInt() - 2 * (10f * density).toInt(), tall.gridWidthPx)
+        // 4×1 is close to the natural 53:7 aspect ratio: keep the full year with square cells.
+        assertEquals(53, wide.columns)
+        assertEquals(wide.cellWidthPx, wide.cellHeightPx)
+        assertTrue(wide.gridHeightPx.toDouble() / layoutFor((320f * density).toInt(), (80f * density).toInt(), density).gridArea.height >= 0.75)
+        // 4×5 must stay square: shrink the visible week columns instead of stretching cells.
+        assertTrue(tall.columns < 53)
+        assertEquals(tall.cellWidthPx, tall.cellHeightPx)
+        assertTrue(tall.cellHeightPx > 20)
+        val tallLayout = layoutFor((320f * density).toInt(), (375f * density).toInt(), density)
+        assertTrue(tall.gridHeightPx.toDouble() / tallLayout.gridArea.height >= 0.90)
+        assertTrue(tall.gridWidthPx.toDouble() / tallLayout.gridArea.width >= 0.85)
     }
 
     @Test
-    fun gapScalesWithSmallerCellDimension() {
+    fun gapScalesWithCellSize() {
         val small = GridGeometryCalculator.compute(widthPx = 300, heightPx = 40)
         val large = GridGeometryCalculator.compute(widthPx = 900, heightPx = 120)
         assertTrue(small.gapPx > 0)
         assertTrue(large.gapPx > small.gapPx)
-        assertEquals(300, small.gridWidthPx)
-        assertEquals(40, small.gridHeightPx)
-        assertEquals(900, large.gridWidthPx)
-        assertEquals(120, large.gridHeightPx)
+        assertTrue(small.gridWidthPx <= 300 && small.gridHeightPx <= 40)
+        assertTrue(large.gridWidthPx <= 900 && large.gridHeightPx <= 120)
+        assertEquals(small.cellWidthPx, small.cellHeightPx)
+        assertEquals(large.cellWidthPx, large.cellHeightPx)
         val ratio = large.gapPx.toFloat() / (large.cellWidthPx + large.gapPx)
         assertTrue("gap ratio $ratio", ratio in 0.08f..0.25f)
     }
@@ -143,13 +158,13 @@ class GridGeometryTest {
         val withLabels = layoutFor((320f * density).toInt(), (80f * density).toInt(), density, paddingDp = 8, showMonthLabels = true)
         assertTrue(withLabels.monthLabelHeightPx > 0)
         assertEquals(withLabels.gridBitmapHeightPx, withLabels.geometry.gridHeightPx + withLabels.monthLabelHeightPx + withLabels.monthLabelGapPx)
-        assertEquals(withLabels.gridArea.height, withLabels.gridBitmapHeightPx)
-        assertEquals(withLabels.gridArea.top, withLabels.gridBitmapTopPx)
+        assertTrue(withLabels.gridBitmapHeightPx <= withLabels.gridArea.height)
+        assertTrue(withLabels.gridBitmapTopPx >= withLabels.gridArea.top)
+        assertTrue(withLabels.gridBitmapTopPx + withLabels.gridBitmapHeightPx <= withLabels.gridArea.bottom)
 
         val without = layoutFor((320f * density).toInt(), (80f * density).toInt(), density, paddingDp = 8, showMonthLabels = false)
         assertEquals(0, without.monthLabelHeightPx)
-        assertTrue(withLabels.geometry.maxCellHeightPx <= without.geometry.maxCellHeightPx)
-        assertEquals(without.gridArea.height, without.geometry.gridHeightPx)
+        assertTrue(withLabels.geometry.gridHeightPx <= without.geometry.gridHeightPx)
     }
 
     @Test
@@ -164,7 +179,7 @@ class GridGeometryTest {
             assertEquals(0, layout.gridBitmapHeightPx)
         }
 
-        val empty = GridGeometryCalculator.compute(widthPx = 10, heightPx = 10)
+        val empty = GridGeometryCalculator.compute(widthPx = 10, heightPx = 6)
         assertTrue(empty.isEmpty)
         assertEquals(0, empty.gridWidthPx)
         assertEquals(0, empty.gridHeightPx)

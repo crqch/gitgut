@@ -71,10 +71,13 @@ object GridBitmapRenderer {
             }
             val fm = paint.fontMetrics
             val baseline = (layout.monthLabelHeightPx - (fm.descent - fm.ascent)) / 2f - fm.ascent
+            val firstVisibleWeek = (data.grid.weeks - geometry.columns).coerceAtLeast(0)
             var lastRight = -Float.MAX_VALUE
             for (label in monthLabels(data.grid, locale)) {
+                val visibleColumn = label.weekIndex - firstVisibleWeek
+                if (visibleColumn !in 0 until geometry.columns) continue
                 val textWidth = paint.measureText(label.text)
-                var x = geometry.columnLeft(label.weekIndex).toFloat()
+                var x = geometry.columnLeft(visibleColumn).toFloat()
                 if (x + textWidth > width) x = max(0f, width - textWidth)
                 if (x < lastRight + 2f) continue
                 canvas.drawText(label.text, x, baseline, paint)
@@ -95,12 +98,14 @@ object GridBitmapRenderer {
             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = parseHexColor(hex) }
         }
         val rect = RectF()
-        for (week in 0 until geometry.columns) {
-            val left = geometry.columnLeft(week).toFloat()
-            val cellWidth = geometry.columnWidth(week).toFloat()
+        val firstVisibleWeek = (data.grid.weeks - geometry.columns).coerceAtLeast(0)
+        for (column in 0 until geometry.columns) {
+            val gridWeek = firstVisibleWeek + column
+            val left = geometry.columnLeft(column).toFloat()
+            val cellWidth = geometry.columnWidth(column).toFloat()
             for (day in 0 until geometry.rows) {
-                val level = if (week < data.grid.weeks && day < ContributionGrid.DAYS_PER_WEEK) {
-                    data.grid.cell(week, day).level.coerceIn(0, 4)
+                val level = if (gridWeek in 0 until data.grid.weeks && day < ContributionGrid.DAYS_PER_WEEK) {
+                    data.grid.cell(gridWeek, day).level.coerceIn(0, 4)
                 } else {
                     0
                 }
