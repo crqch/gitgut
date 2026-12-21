@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="widgets/" />
+        <exclude domain="file" path="calendars/" />
+        <exclude domain="file" path="avatars/" />
+        <exclude domain="file" path="status/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="widgets/" />
+    </device-transfer>
+</data-extraction-rules>

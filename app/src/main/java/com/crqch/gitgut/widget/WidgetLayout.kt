@@ -1,0 +1,369 @@
+package com.crqch.gitgut.widget
+
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Pixel-exact geometry for the 7 × weeks contribution grid inside an available rectangle.
+ * Cells are square, all gaps are equal, and the grid is never larger than the rectangle.
+ */
+data class GridGeometry(
+    val columns: Int,
+    val rows: Int,
+    val cellPx: Int,
+    val gapPx: Int,
+    val gridWidthPx: Int,
+    val gridHeightPx: Int,
+    val offsetXPx: Int,
+    val offsetYPx: Int,
+) {
+    val pitchPx: Int get() = cellPx + gapPx
+    val isEmpty: Boolean get() = cellPx <= 0
+}
+
+object GridGeometryCalculator {
+    /** Gap as a fraction of the cell size; roughly matches scarf005/gc's tight packing. */
+    const val GAP_RATIO = 0.22f
+
+    /**
+     * Fit [columns] × [rows] square cells into [widthPx] × [heightPx] with uniform gaps.
+     *
+     * The cell size is the largest integer size that fits both dimensions; leftover pixels are
+     * split evenly as centering offsets (never overflow). When the rectangle is too small for a
+     * single pixel per cell, an empty geometry is returned instead of clipping.
+     */
+    fun compute(
+        widthPx: Int,
+        heightPx: Int,
+        columns: Int = 53,
+        rows: Int = 7,
+        gapRatio: Float = GAP_RATIO,
+    ): GridGeometry {
+        require(columns > 0 && rows > 0) { "columns and rows must be positive" }
+        val width = widthPx.coerceAtLeast(0)
+        val height = heightPx.coerceAtLeast(0)
+        if (width == 0 || height == 0) return empty(columns, rows, width, height)
+
+        val roughPitch = min(width.toDouble() / columns, height.toDouble() / rows)
+        if (roughPitch < 1.0) return empty(columns, rows, width, height)
+
+        var gap = 0
+        var cell = 0
+        // Two fixed-point passes converge quickly: gap scales with cell, cell shrinks to fit gap.
+        repeat(3) {
+            val proposedPitch = if (cell > 0) (cell + gap).toDouble() else roughPitch
+            gap = if (proposedPitch < 2.5) 0 else max(1, floor(proposedPitch * gapRatio / (1f + gapRatio)).toInt())
+            val byWidth = floor((width - (columns - 1) * gap).toDouble() / columns).toInt()
+            val byHeight = floor((height - (rows - 1) * gap).toDouble() / rows).toInt()
+            cell = max(0, min(byWidth, byHeight))
+            if (cell == 0) {
+                gap = 0
+                cell = min(width / columns, height / rows)
+                return@repeat
+            }
+        }
+        if (cell <= 0) return empty(columns, rows, width, height)
+
+        val gridWidth = columns * cell + (columns - 1) * gap
+        val gridHeight = rows * cell + (rows - 1) * gap
+        return GridGeometry(
+            columns = columns,
+            rows = rows,
+            cellPx = cell,
+            gapPx = gap,
+            gridWidthPx = gridWidth,
+            gridHeightPx = gridHeight,
+            offsetXPx = max(0, (width - gridWidth) / 2),
+            offsetYPx = max(0, (height - gridHeight) / 2),
+        )
+    }
+
+    private fun empty(columns: Int, rows: Int, width: Int, height: Int) = GridGeometry(
+        columns = columns,
+        rows = rows,
+        cellPx = 0,
+        gapPx = 0,
+        gridWidthPx = 0,
+        gridHeightPx = 0,
+        offsetXPx = 0,
+        offsetYPx = 0,
+    )
+}
+
+/** Rect in integer pixels. */
+data class PixelRect(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width: Int get() = (right - left).coerceAtLeast(0)
+    val height: Int get() = (bottom - top).coerceAtLeast(0)
+}
+
+data class TextMetrics(
+    val widthPx: Float,
+    val lineHeightPx: Float,
+    /** Positive when the glyphs sit above the line-box centre and should move down. */
+    val opticalShiftPx: Float,
+)
+
+/** Measured text at a given pixel size; implemented with android.graphics.Paint on device. */
+fun interface TextMeasurer {
+    fun measure(text: String, fontSizePx: Float, bold: Boolean): TextMetrics
+}
+
+data class GraphLayout(
+    val widthPx: Int,
+    val heightPx: Int,
+    val paddingPx: Int,
+    val content: PixelRect,
+    val headerHeightPx: Int,
+    val headerGapPx: Int,
+    val showHeader: Boolean,
+    val avatarSizePx: Int,
+    val titleFontPx: Float,
+    val totalFontPx: Float,
+    val titleWidthPx: Int,
+    val totalWidthPx: Int,
+    val innerGapPx: Int,
+    val monthLabelHeightPx: Int,
+    val monthLabelGapPx: Int,
+    val gridArea: PixelRect,
+    val geometry: GridGeometry,
+    /** Top-left of the rendered bitmap (grid + optional month labels), centered in the grid area. */
+    val gridBitmapLeftPx: Int,
+    val gridBitmapTopPx: Int,
+    val gridBitmapWidthPx: Int,
+    val gridBitmapHeightPx: Int,
+    val message: PixelRect,
+)
+
+data class NumberLayout(
+    val widthPx: Int,
+    val heightPx: Int,
+    val paddingPx: Int,
+    val content: PixelRect,
+    val showCaption: Boolean,
+    val captionFontPx: Float,
+    val captionHeightPx: Int,
+    val captionGapPx: Int,
+    val numberArea: PixelRect,
+    val numberFontPx: Float,
+    val opticalShiftPx: Float,
+)
+
+object WidgetLayoutCalculator {
+
+    fun computeGraphLayout(
+        widthPx: Int,
+        heightPx: Int,
+        density: Float,
+        paddingDp: Int,
+        showAvatar: Boolean,
+        showTitle: Boolean,
+        showTotal: Boolean,
+        showMonthLabels: Boolean,
+        titleText: String,
+        totalText: String,
+        measurer: TextMeasurer,
+    ): GraphLayout {
+        val width = widthPx.coerceAtLeast(0)
+        val height = heightPx.coerceAtLeast(0)
+        val densitySafe = density.coerceAtLeast(0.5f)
+        val padding = (paddingDp.coerceIn(0, 24) * densitySafe).roundToInt()
+            .coerceAtMost(min(width, height) / 2)
+        val content = PixelRect(padding, padding, width - padding, height - padding)
+        val cw = content.width
+        val ch = content.height
+
+        val showHeader = (showAvatar || showTitle || showTotal) && ch > 0 && cw > 0
+        val headerHeight = if (showHeader) {
+            (ch * 0.27f).roundToInt().coerceIn((16f * densitySafe).roundToInt(), (26f * densitySafe).roundToInt())
+                .coerceAtMost((ch * 0.42f).roundToInt())
+        } else {
+            0
+        }
+        val headerGap = if (showHeader) {
+            max((2f * densitySafe).roundToInt(), (headerHeight * 0.18f).roundToInt())
+        } else {
+            0
+        }
+
+        val avatarSize = if (showAvatar && showHeader) {
+            (headerHeight * 0.86f).roundToInt().coerceAtLeast(1)
+        } else {
+            0
+        }
+        val innerGap = if (showHeader) (headerHeight * 0.22f).roundToInt().coerceAtLeast(1) else 0
+
+        var titleFont = if (showHeader) (headerHeight * 0.56f).coerceAtLeast(8f * densitySafe) else 0f
+        var totalFont = if (showHeader) (headerHeight * 0.58f).coerceAtLeast(8f * densitySafe) else 0f
+
+        var totalWidth = 0
+        if (showHeader && showTotal) {
+            val measured = measurer.measure(totalText, totalFont, bold = true).widthPx
+            val maxTotal = cw * 0.48f
+            if (measured > maxTotal && measured > 0f) {
+                totalFont = (totalFont * maxTotal / measured).coerceAtLeast(6f * densitySafe)
+            }
+            totalWidth = measurer.measure(totalText, totalFont, bold = true).widthPx.roundToInt()
+                .coerceAtMost((cw * 0.62f).roundToInt())
+        }
+
+        var titleWidth = 0
+        if (showHeader && showTitle) {
+            val reserved = avatarSize + (if (avatarSize > 0) innerGap else 0) +
+                totalWidth + (if (totalWidth > 0) innerGap else 0)
+            titleWidth = (cw - reserved).coerceAtLeast(0)
+            // If the total eats too much room, shrink the title font slightly rather than clip.
+            if (titleWidth in 1 until (titleFont * 2f).roundToInt()) {
+                titleFont = (titleWidth * 0.55f).coerceAtLeast(6f * densitySafe)
+            }
+            if (titleWidth == 0) {
+                // No room for title: keep the total readable instead.
+                titleFont = 0f
+            }
+        }
+        // Avoid unused-parameter warnings while keeping the title text part of the layout contract.
+        if (titleText.isEmpty() && showTitle) titleFont = titleFont.coerceAtLeast(1f)
+
+        val monthLabelHeight = if (showMonthLabels && ch > 0) {
+            (9f * densitySafe).roundToInt().coerceAtLeast(8)
+        } else {
+            0
+        }
+        val monthLabelGap = if (showMonthLabels && ch > 0) (2f * densitySafe).roundToInt().coerceAtLeast(1) else 0
+
+        val gridAreaTop = content.top + headerHeight + headerGap
+        val gridArea = PixelRect(
+            left = content.left,
+            top = gridAreaTop.coerceAtMost(content.bottom),
+            right = content.right,
+            bottom = content.bottom,
+        )
+        val gridAvailHeight = (gridArea.height - monthLabelHeight - monthLabelGap).coerceAtLeast(0)
+        val geometry = GridGeometryCalculator.compute(
+            widthPx = gridArea.width,
+            heightPx = gridAvailHeight,
+            columns = 53,
+            rows = 7,
+        )
+
+        val bitmapWidth = if (geometry.isEmpty) 0 else geometry.gridWidthPx
+        val bitmapHeight = if (geometry.isEmpty) 0 else geometry.gridHeightPx + monthLabelHeight + monthLabelGap
+        val bitmapLeft = gridArea.left + geometry.offsetXPx
+        val bitmapTop = if (geometry.isEmpty) {
+            gridArea.top
+        } else {
+            gridArea.top + (gridArea.height - bitmapHeight) / 2
+        }
+
+        val message = PixelRect(
+            left = gridArea.left,
+            top = gridArea.top,
+            right = gridArea.right,
+            bottom = gridArea.bottom,
+        )
+
+        return GraphLayout(
+            widthPx = width,
+            heightPx = height,
+            paddingPx = padding,
+            content = content,
+            headerHeightPx = headerHeight,
+            headerGapPx = headerGap,
+            showHeader = showHeader,
+            avatarSizePx = avatarSize,
+            titleFontPx = titleFont,
+            totalFontPx = totalFont,
+            titleWidthPx = titleWidth,
+            totalWidthPx = totalWidth,
+            innerGapPx = innerGap,
+            monthLabelHeightPx = monthLabelHeight,
+            monthLabelGapPx = monthLabelGap,
+            gridArea = gridArea,
+            geometry = geometry,
+            gridBitmapLeftPx = bitmapLeft,
+            gridBitmapTopPx = bitmapTop,
+            gridBitmapWidthPx = bitmapWidth,
+            gridBitmapHeightPx = bitmapHeight,
+            message = message,
+        )
+    }
+
+    fun computeNumberLayout(
+        widthPx: Int,
+        heightPx: Int,
+        density: Float,
+        paddingDp: Int,
+        showCaption: Boolean,
+        numberText: String,
+        captionText: String,
+        measurer: TextMeasurer,
+    ): NumberLayout {
+        val width = widthPx.coerceAtLeast(0)
+        val height = heightPx.coerceAtLeast(0)
+        val densitySafe = density.coerceAtLeast(0.5f)
+        val padding = (paddingDp.coerceIn(0, 24) * densitySafe).roundToInt()
+            .coerceAtMost(min(width, height) / 2)
+        val content = PixelRect(padding, padding, width - padding, height - padding)
+        val cw = content.width
+        val ch = content.height
+
+        val captionVisible = showCaption && ch > 0 && cw > 0
+        var captionFont = if (captionVisible) {
+            (ch * 0.13f).coerceIn(8f * densitySafe, 12f * densitySafe)
+        } else {
+            0f
+        }
+        val captionMetrics = if (captionVisible) measurer.measure(captionText, captionFont, bold = false) else null
+        if (captionMetrics != null && captionMetrics.widthPx > cw && captionMetrics.widthPx > 0f) {
+            captionFont = (captionFont * cw / captionMetrics.widthPx).coerceAtLeast(6f * densitySafe)
+        }
+        val captionLine = if (captionVisible) {
+            measurer.measure(captionText, captionFont, bold = false).lineHeightPx.roundToInt().coerceAtLeast(1)
+        } else {
+            0
+        }
+        val captionGap = if (captionVisible) max((2f * densitySafe).roundToInt(), (ch * 0.03f).roundToInt()) else 0
+        val captionBlock = if (captionVisible) captionLine + captionGap else 0
+        val numberArea = PixelRect(
+            left = content.left,
+            top = content.top,
+            right = content.right,
+            bottom = (content.bottom - captionBlock).coerceAtLeast(content.top),
+        )
+        val maxW = (numberArea.width * 0.96f).coerceAtLeast(1f)
+        val maxH = (numberArea.height * 0.96f).coerceAtLeast(1f)
+
+        var numberFont = 100f
+        var opticalShift = 0f
+        if (numberText.isNotEmpty() && numberArea.width > 0 && numberArea.height > 0) {
+            val ref = measurer.measure(numberText, 100f, bold = true)
+            val refW = ref.widthPx.coerceAtLeast(0.01f)
+            val refH = ref.lineHeightPx.coerceAtLeast(0.01f)
+            numberFont = 100f * min(maxW / refW, maxH / refH)
+            // Ensure optical padding fits inside the number area.
+            var metrics = measurer.measure(numberText, numberFont, bold = true)
+            opticalShift = metrics.opticalShiftPx
+            val needed = metrics.lineHeightPx + 2f * kotlin.math.abs(opticalShift)
+            if (needed > maxH && needed > 0f) {
+                numberFont *= maxH / needed
+                metrics = measurer.measure(numberText, numberFont, bold = true)
+                opticalShift = metrics.opticalShiftPx
+            }
+        }
+
+        return NumberLayout(
+            widthPx = width,
+            heightPx = height,
+            paddingPx = padding,
+            content = content,
+            showCaption = captionVisible,
+            captionFontPx = captionFont,
+            captionHeightPx = captionLine,
+            captionGapPx = captionGap,
+            numberArea = numberArea,
+            numberFontPx = numberFont,
+            opticalShiftPx = opticalShift,
+        )
+    }
+}
