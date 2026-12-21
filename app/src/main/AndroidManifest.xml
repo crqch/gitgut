@@ -17,7 +17,7 @@
         android:theme="@style/Theme.Gitgut">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.home.MainActivity"
             android:exported="true"
             android:theme="@style/Theme.Gitgut">
             <intent-filter>
