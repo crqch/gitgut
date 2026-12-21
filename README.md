@@ -234,4 +234,10 @@ The repository is currently private while 0.1.0 is prepared for public release.
 - **Privacy:** Gitgut has no accounts, tokens, ads, analytics, or third-party SDKs; it fetches only public GitHub contribution HTML and public avatars, caches them locally, and sends no data anywhere else. See [Accessibility & privacy](#accessibility--privacy).
 - **Promo assets:** `docs/promo/feature-graphic.png` (1024 × 500), `docs/promo/social-preview.png` (1280 × 640), and three 1080 × 1920 promo screenshots are ready for a GitHub social preview / store listing.
 - **Repo metadata:** description and topics are configured on GitHub; the repository stays private until the public launch.
-- **Before making the repository public:** add a source-code LICENSE, replace the debug release signing config with a private keystore for any store upload, and upload `docs/promo/social-preview.png` as the GitHub social preview image.
+- **Before making the repository public:** replace the debug release signing config with a private keystore for any store upload and upload `docs/promo/social-preview.png` as the GitHub social preview image.
+
+## License
+
+Gitgut is free software licensed under the **GNU General Public License v3.0** (GPL-3.0). See [LICENSE](LICENSE) for the full license text.
+
+The bundled font families are licensed separately under the SIL Open Font License 1.1; their notices ship in [`app/src/main/assets/licenses/`](app/src/main/assets/licenses/) and are viewable in the app under **Font licenses**.
