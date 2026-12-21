@@ -20,6 +20,16 @@ Actual Glance `RemoteViews` renders (captured from Robolectric native graphics i
 | --- | --- | --- | --- |
 | ![4x1 graph](docs/screenshots/widget-graph-4x1.png) | ![4x2 graph](docs/screenshots/widget-graph-4x2.png) | ![Empty state](docs/screenshots/widget-graph-empty.png) | ![Number widget](docs/screenshots/widget-number-2x2.png) |
 
+### Promo images
+
+| Feature graphic (1024 × 500) | Social preview (1280 × 640) |
+| --- | --- |
+| ![Feature graphic](docs/promo/feature-graphic.png) | ![Social preview](docs/promo/social-preview.png) |
+
+| Promo 1 · Graph | Promo 2 · Number | Promo 3 · Customize |
+| --- | --- | --- |
+| ![Promo graph](docs/promo/promo-1-graph.png) | ![Promo number](docs/promo/promo-2-number.png) | ![Promo customize](docs/promo/promo-3-customize.png) |
+
 ---
 
 ## Features
@@ -208,10 +218,20 @@ During development the real client was exercised against a live public GitHub pr
 - **GitHub markup** is not a versioned API; the parser fails closed (keeps cache, reports the issue) if the page shape changes. `Accept-Language: en` is sent so tooltip counts remain parseable.
 - **Fonts:** all nine families are licensed under the SIL Open Font License 1.1; full texts ship in `app/src/main/assets/licenses/` and are viewable in the app under **Font licenses**.
 
-## Review APK
+## Release 0.1.0
 
-- File: `gitgut-0.1.0-release.apk` (private `kalma-review` repo, `builds/`)
+The repository is currently private while 0.1.0 is prepared for public release.
+
+- GitHub release: [`v0.1.0`](https://github.com/crqch/gitgut/releases/tag/v0.1.0)
+- APK asset: `gitgut-0.1.0-release.apk`
 - Package: `com.crqch.gitgut` · versionName `0.1.0` · versionCode `3`
 - Size: 2,776,823 bytes (2.78 MB) · SHA-256: `bfe01489a6997739c3932ea426c0ed33403e5f46bcf1c4e8e2eb01127d427720`
-- R8-minified + resource-shrunk release build, APK Signature Scheme v2, signed with the local Android debug certificate (`852b7b25d065242be43d07ff495eee5db917969aebc8aba5d8fa770170c447d3`); minSdk 26, targetSdk 37, compileSdk 37.2.
+- R8-minified + resource-shrunk release build, APK Signature Scheme v2, signed with the local Android debug certificate (`852b7b25d065242be43d07ff495eee5db917969aebc8aba5d8fa770170c447d3`); minSdk 26, targetSdk 37, compileSdk 37.2. Replace the debug signing config with a private release keystore before store distribution.
 - Not installed on physical hardware from this build environment; verified with `aapt2 dump badging`, `apksigner verify`, lint, 74 unit/Robolectric tests, and real Glance RemoteViews renders.
+
+## Preparing for public release
+
+- **Privacy:** Gitgut has no accounts, tokens, ads, analytics, or third-party SDKs; it fetches only public GitHub contribution HTML and public avatars, caches them locally, and sends no data anywhere else. See [Accessibility & privacy](#accessibility--privacy).
+- **Promo assets:** `docs/promo/feature-graphic.png` (1024 × 500), `docs/promo/social-preview.png` (1280 × 640), and three 1080 × 1920 promo screenshots are ready for a GitHub social preview / store listing.
+- **Repo metadata:** description and topics are configured on GitHub; the repository stays private until the public launch.
+- **Before making the repository public:** add a source-code LICENSE, replace the debug release signing config with a private keystore for any store upload, and upload `docs/promo/social-preview.png` as the GitHub social preview image.
