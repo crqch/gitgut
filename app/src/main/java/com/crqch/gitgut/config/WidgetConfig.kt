@@ -26,7 +26,7 @@ enum class ThemePreset(val displayName: String, val subtitle: String) {
 data class WidgetConfig(
     val version: Int = 1,
     val type: WidgetType = WidgetType.GRAPH,
-    val users: List<String> = listOf(DEFAULT_USER),
+    val users: List<String> = emptyList(),
     val customLabel: String = "",
     val theme: ThemePreset = ThemePreset.GITHUB_DARK,
     val customColors: ColorSet? = null,
@@ -50,13 +50,11 @@ data class WidgetConfig(
 }
 
 object WidgetConfigDefaults {
-    const val DEFAULT_USER = "crqch"
     const val DEFAULT_REFRESH_HOURS = 6
     val refreshIntervals: List<Int> = listOf(1, 3, 6, 12, 24)
     const val MAX_USERS = 8
 }
 
-private const val DEFAULT_USER = WidgetConfigDefaults.DEFAULT_USER
 private const val DEFAULT_REFRESH_HOURS = WidgetConfigDefaults.DEFAULT_REFRESH_HOURS
 
 object WidgetConfigCodec {

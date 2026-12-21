@@ -55,8 +55,16 @@ class WidgetConfigScreenTest {
         app = ApplicationProvider.getApplicationContext()
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         WidgetConfigStore(app).delete(501)
-        val demo = DemoData.demoCalendar(LocalDate.now(), "crqch")
-        CalendarCache.write(app, ContributionCalendar("crqch", demo.days, System.currentTimeMillis()))
+        val demo = DemoData.demoCalendar(LocalDate.now(), primary)
+        CalendarCache.write(app, ContributionCalendar(primary, demo.days, System.currentTimeMillis()))
+    }
+
+    private val primary = DemoData.PRIMARY_USER
+    private val formattedTotal: String by lazy {
+        com.crqch.gitgut.data.ContributionMath.formatCount(
+            DemoData.demoCalendar(LocalDate.now(), primary).total,
+            Locale.US,
+        )
     }
 
     private fun previewDescription(viewModel: WidgetConfigViewModel): String =
@@ -72,15 +80,22 @@ class WidgetConfigScreenTest {
             }
         }
         composeRule.waitForIdle()
-        assertTrue(previewDescription(viewModel).contains("crqch's contributions, 2,924 contributions"))
-        composeRule.onNodeWithText("crqch").assertIsDisplayed()
+        // New widgets start without any prefilled username.
+        assertTrue(previewDescription(viewModel).contains("Add a GitHub username in widget settings"))
+        composeRule.onNodeWithTag("save-widget").assertIsNotEnabled()
+
+        composeRule.onNodeWithTag("username-input").performTextInput(primary)
+        composeRule.onNodeWithTag("add-user").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(primary), viewModel.uiState.value.config.users)
+        assertTrue(previewDescription(viewModel).contains("$primary's contributions, $formattedTotal contributions"))
         composeRule.onNodeWithTag("save-widget").assertIsEnabled()
 
         composeRule.onNodeWithTag("config-list").performScrollToIndex(3)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("title-label").performTextReplacement("alice + bob")
         composeRule.waitForIdle()
-        assertTrue(previewDescription(viewModel).contains("alice + bob's contributions, 2,924 contributions"))
+        assertTrue(previewDescription(viewModel).contains("alice + bob's contributions, $formattedTotal contributions"))
         composeRule.onNodeWithText("Shown as “alice + bob's contributions”").assertIsDisplayed()
 
         // Save persists the custom label.
@@ -104,11 +119,15 @@ class WidgetConfigScreenTest {
         composeRule.onNodeWithTag("add-user").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Use letters, numbers and single hyphens (max 39 characters).").assertIsDisplayed()
-        assertEquals(listOf("crqch"), viewModel.uiState.value.config.users)
+        assertEquals(emptyList<String>(), viewModel.uiState.value.config.users)
 
-        // Remove the only user: preview shows the setup message and Save is disabled.
+        // Add a valid user, then remove it: preview shows the setup message and Save is disabled.
+        composeRule.onNodeWithTag("username-input").performTextReplacement(primary)
+        composeRule.onNodeWithTag("add-user").performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(primary), viewModel.uiState.value.config.users)
         composeRule.onNodeWithTag("config-list").performScrollToIndex(0)
-        composeRule.onNodeWithContentDescription("Remove crqch").performClick()
+        composeRule.onNodeWithContentDescription("Remove $primary").performClick()
         composeRule.waitForIdle()
         assertEquals(emptyList<String>(), viewModel.uiState.value.config.users)
         composeRule.onNodeWithTag("save-widget").assertIsNotEnabled()

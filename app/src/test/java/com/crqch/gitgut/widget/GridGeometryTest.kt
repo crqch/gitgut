@@ -28,48 +28,74 @@ class GridGeometryTest {
         "compact-2x2" to (160f to 160f),
     )
 
+    private fun layoutFor(
+        widthPx: Int,
+        heightPx: Int,
+        density: Float,
+        paddingDp: Int = 10,
+        showMonthLabels: Boolean = false,
+    ) = WidgetLayoutCalculator.computeGraphLayout(
+        widthPx = widthPx,
+        heightPx = heightPx,
+        density = density,
+        paddingDp = paddingDp,
+        showAvatar = true,
+        showTitle = true,
+        showTotal = true,
+        showMonthLabels = showMonthLabels,
+        titleText = "octocat's contributions",
+        totalText = "2,924",
+        measurer = fakeMeasurer,
+    )
+
     @Test
-    fun gridFitsAndIsMaximalAcrossWidgetSizesAndDensities() {
+    fun gridFillsAvailableRectangleExactlyAcrossSizesAndDensities() {
         for (density in listOf(1f, 1.5f, 2f, 2.625f, 3f)) {
             for ((name, dims) in widgetSizesDp) {
                 val widthPx = (dims.first * density).toInt()
                 val heightPx = (dims.second * density).toInt()
-                val layout = WidgetLayoutCalculator.computeGraphLayout(
-                    widthPx = widthPx,
-                    heightPx = heightPx,
-                    density = density,
-                    paddingDp = 10,
-                    showAvatar = true,
-                    showTitle = true,
-                    showTotal = true,
-                    showMonthLabels = false,
-                    titleText = "crqch's contributions",
-                    totalText = "2,924",
-                    measurer = fakeMeasurer,
-                )
+                val layout = layoutFor(widthPx, heightPx, density)
                 val g = layout.geometry
                 val ctx = "$name @${density}x (${widthPx}x$heightPx)"
-                assertTrue("$ctx cell must be positive", g.cellPx > 0)
+                assertFalse("$ctx should fit", g.isEmpty)
                 assertEquals(53, g.columns)
                 assertEquals(7, g.rows)
 
-                // Full fit: grid and bitmap never exceed the allocated area.
-                assertTrue("$ctx grid width", g.gridWidthPx <= layout.gridArea.width)
-                assertTrue("$ctx grid height", g.gridHeightPx <= layout.gridArea.height)
-                assertEquals(53 * g.cellPx + 52 * g.gapPx, g.gridWidthPx)
-                assertEquals(7 * g.cellPx + 6 * g.gapPx, g.gridHeightPx)
-                assertTrue(g.offsetXPx >= 0 && g.offsetYPx >= 0)
-                assertTrue(layout.gridBitmapLeftPx >= layout.gridArea.left)
-                assertTrue(layout.gridBitmapLeftPx + layout.gridBitmapWidthPx <= layout.gridArea.right)
-                assertTrue(layout.gridBitmapTopPx >= layout.gridArea.top)
-                assertTrue(layout.gridBitmapTopPx + layout.gridBitmapHeightPx <= layout.gridArea.bottom)
-                assertTrue(layout.gridArea.top >= layout.content.top)
+                val availH = layout.gridArea.height - layout.monthLabelHeightPx - layout.monthLabelGapPx
+                // Edge-to-edge fill: the grid and bitmap use the entire allocated rectangle.
+                assertEquals("$ctx grid width", layout.gridArea.width, g.gridWidthPx)
+                assertEquals("$ctx grid height", availH, g.gridHeightPx)
+                assertEquals("$ctx bitmap left", layout.gridArea.left, layout.gridBitmapLeftPx)
+                assertEquals("$ctx bitmap top", layout.gridArea.top, layout.gridBitmapTopPx)
+                assertEquals("$ctx bitmap width", layout.gridArea.width, layout.gridBitmapWidthPx)
+                assertEquals("$ctx bitmap height", layout.gridArea.height, layout.gridBitmapHeightPx)
 
-                // Header is above the grid and never overlaps it.
+                // Uniform cells (within 1 px) and uniform gaps; sums equal the available rectangle.
+                val widths = (0 until g.columns).map(g::columnWidth)
+                val heights = (0 until g.rows).map(g::rowHeight)
+                assertTrue("$ctx cell widths", widths.min() > 0 && widths.max() - widths.min() <= 1)
+                assertTrue("$ctx cell heights", heights.min() > 0 && heights.max() - heights.min() <= 1)
+                assertEquals(g.columns * g.cellWidthPx + g.extraWidthPx, widths.sum())
+                assertEquals(g.rows * g.cellHeightPx + g.extraHeightPx, heights.sum())
+                assertEquals(widths.sum() + 52 * g.gapPx, layout.gridArea.width)
+                assertEquals(heights.sum() + 6 * g.gapPx, availH)
+                for (c in 0 until g.columns - 1) {
+                    val gap = g.columnLeft(c + 1) - (g.columnLeft(c) + g.columnWidth(c))
+                    assertEquals("$ctx horizontal gap at $c", g.gapPx, gap)
+                }
+                for (r in 0 until g.rows - 1) {
+                    val gap = g.rowTop(r + 1) - (g.rowTop(r) + g.rowHeight(r))
+                    assertEquals("$ctx vertical gap at $r", g.gapPx, gap)
+                }
+                assertEquals(0, g.columnLeft(0))
+                assertEquals(0, g.rowTop(0))
+                assertEquals(layout.gridArea.width, g.columnLeft(g.columns - 1) + g.columnWidth(g.columns - 1))
+                assertEquals(availH, g.rowTop(g.rows - 1) + g.rowHeight(g.rows - 1))
+
+                // Header stays above the grid and never overlaps it.
                 if (layout.showHeader) {
                     assertTrue("$ctx header height", layout.headerHeightPx > 0)
                     assertTrue(layout.headerHeightPx <= (26f * density).toInt())
-                    assertTrue(layout.headerHeightPx <= (layout.content.height * 0.43f).toInt() + 1)
                     assertTrue(layout.titleFontPx <= layout.headerHeightPx + 0.01f)
                     assertTrue(layout.totalFontPx <= layout.headerHeightPx + 0.01f)
                     assertTrue(layout.avatarSizePx <= layout.headerHeightPx)
@@ -78,102 +104,65 @@ class GridGeometryTest {
                         layout.avatarSizePx + layout.titleWidthPx + layout.totalWidthPx +
                             2 * layout.innerGapPx <= layout.content.width + 2,
                     )
+                    assertTrue(layout.gridArea.top >= layout.content.top + layout.headerHeightPx)
                 }
-
-                // Maximality with the same gap: one more pixel of cell size must overflow.
-                val wider = 53 * (g.cellPx + 1) + 52 * g.gapPx
-                val taller = 7 * (g.cellPx + 1) + 6 * g.gapPx
-                val availH = layout.gridArea.height - layout.monthLabelHeightPx - layout.monthLabelGapPx
-                assertTrue("$ctx not maximal", wider > layout.gridArea.width || taller > availH)
-
-                // The constraining dimension is filled up to centering/rounding leftovers, and
-                // cells of a readable size always get a visible uniform gap.
-                if (wider > layout.gridArea.width) {
-                    // Width-limited: horizontal leftover is at most one pixel per column.
-                    assertTrue(
-                        "$ctx should fill width, leftover=${layout.gridArea.width - g.gridWidthPx}",
-                        layout.gridArea.width - g.gridWidthPx <= 53,
-                    )
-                } else if (taller > availH) {
-                    assertTrue(
-                        "$ctx should fill height, leftover=${availH - g.gridHeightPx}",
-                        availH - g.gridHeightPx <= 7,
-                    )
-                }
-                if (g.cellPx >= 3) assertTrue("$ctx gap for readable cells", g.gapPx > 0)
+                if (minOf(widths.min(), heights.min()) >= 3) assertTrue("$ctx gap for readable cells", g.gapPx > 0)
             }
         }
     }
 
     @Test
-    fun gapScalesUniformlyWithCellSize() {
+    fun tallerWidgetsStretchCellsToFillInsteadOfLeavingDeadSpace() {
+        val density = 2.625f
+        val wide = layoutFor((320f * density).toInt(), (80f * density).toInt(), density).geometry
+        val tall = layoutFor((320f * density).toInt(), (375f * density).toInt(), density).geometry
+        // 4×1 is close to the natural 53:7 aspect ratio, so cells are nearly square.
+        assertTrue(abs(wide.cellWidthPx - wide.cellHeightPx) <= 2)
+        // 4×5 must fill the height too: cells become tall rectangles rather than leaving white space.
+        assertTrue(tall.cellHeightPx > tall.cellWidthPx * 3)
+        assertEquals((320f * density).toInt() - 2 * (10f * density).toInt(), tall.gridWidthPx)
+    }
+
+    @Test
+    fun gapScalesWithSmallerCellDimension() {
         val small = GridGeometryCalculator.compute(widthPx = 300, heightPx = 40)
         val large = GridGeometryCalculator.compute(widthPx = 900, heightPx = 120)
         assertTrue(small.gapPx > 0)
         assertTrue(large.gapPx > small.gapPx)
-        assertEquals(small.cellPx, small.gridHeightPx.let { (it - 6 * small.gapPx) / 7 })
-        // Gap stays a modest fraction of the pitch for a tight, gc-like packing.
-        val ratio = large.gapPx.toFloat() / (large.cellPx + large.gapPx)
-        assertTrue("gap ratio $ratio", ratio in 0.10f..0.25f)
+        assertEquals(300, small.gridWidthPx)
+        assertEquals(40, small.gridHeightPx)
+        assertEquals(900, large.gridWidthPx)
+        assertEquals(120, large.gridHeightPx)
+        val ratio = large.gapPx.toFloat() / (large.cellWidthPx + large.gapPx)
+        assertTrue("gap ratio $ratio", ratio in 0.08f..0.25f)
     }
 
     @Test
-    fun monthLabelsReserveSpaceWithoutOverflow() {
+    fun monthLabelsReserveSpaceAndGridStillFillsRemainder() {
         val density = 2.625f
-        val withLabels = WidgetLayoutCalculator.computeGraphLayout(
-            widthPx = (320f * density).toInt(),
-            heightPx = (80f * density).toInt(),
-            density = density,
-            paddingDp = 8,
-            showAvatar = true,
-            showTitle = true,
-            showTotal = true,
-            showMonthLabels = true,
-            titleText = "crqch's contributions",
-            totalText = "2,924",
-            measurer = fakeMeasurer,
-        )
+        val withLabels = layoutFor((320f * density).toInt(), (80f * density).toInt(), density, paddingDp = 8, showMonthLabels = true)
         assertTrue(withLabels.monthLabelHeightPx > 0)
         assertEquals(withLabels.gridBitmapHeightPx, withLabels.geometry.gridHeightPx + withLabels.monthLabelHeightPx + withLabels.monthLabelGapPx)
-        assertTrue(withLabels.gridBitmapTopPx + withLabels.gridBitmapHeightPx <= withLabels.gridArea.bottom)
-        assertTrue(withLabels.gridBitmapTopPx >= withLabels.gridArea.top)
+        assertEquals(withLabels.gridArea.height, withLabels.gridBitmapHeightPx)
+        assertEquals(withLabels.gridArea.top, withLabels.gridBitmapTopPx)
 
-        val without = WidgetLayoutCalculator.computeGraphLayout(
-            widthPx = (320f * density).toInt(),
-            heightPx = (80f * density).toInt(),
-            density = density,
-            paddingDp = 8,
-            showAvatar = true,
-            showTitle = true,
-            showTotal = true,
-            showMonthLabels = false,
-            titleText = "crqch's contributions",
-            totalText = "2,924",
-            measurer = fakeMeasurer,
-        )
+        val without = layoutFor((320f * density).toInt(), (80f * density).toInt(), density, paddingDp = 8, showMonthLabels = false)
         assertEquals(0, without.monthLabelHeightPx)
-        assertTrue(withLabels.geometry.cellPx <= without.geometry.cellPx)
+        assertTrue(withLabels.geometry.maxCellHeightPx <= without.geometry.maxCellHeightPx)
+        assertEquals(without.gridArea.height, without.geometry.gridHeightPx)
     }
 
     @Test
     fun tinyBoundsNeverOverflowOrClip() {
-        val layout = WidgetLayoutCalculator.computeGraphLayout(
-            widthPx = 40,
-            heightPx = 12,
-            density = 1f,
-            paddingDp = 4,
-            showAvatar = true,
-            showTitle = true,
-            showTotal = true,
-            showMonthLabels = false,
-            titleText = "crqch's contributions",
-            totalText = "2,924",
-            measurer = fakeMeasurer,
-        )
+        val layout = layoutFor(widthPx = 40, heightPx = 12, density = 1f, paddingDp = 4)
         assertTrue(layout.geometry.gridWidthPx <= layout.gridArea.width)
         assertTrue(layout.geometry.gridHeightPx <= layout.gridArea.height)
         assertTrue(layout.gridBitmapLeftPx + layout.gridBitmapWidthPx <= layout.gridArea.right)
         assertTrue(layout.gridBitmapTopPx + layout.gridBitmapHeightPx <= layout.gridArea.bottom)
+        if (layout.geometry.isEmpty) {
+            assertEquals(0, layout.gridBitmapWidthPx)
+            assertEquals(0, layout.gridBitmapHeightPx)
+        }
 
         val empty = GridGeometryCalculator.compute(widthPx = 10, heightPx = 10)
         assertTrue(empty.isEmpty)

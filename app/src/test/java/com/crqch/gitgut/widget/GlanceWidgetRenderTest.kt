@@ -48,7 +48,7 @@ class GlanceWidgetRenderTest {
         Locale.setDefault(Locale.US)
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         context = ApplicationProvider.getApplicationContext()
-        ScreenshotTest.seedCrqch(context)
+        ScreenshotTest.seedPrimary(context)
     }
 
     private fun renderRemoteViews(view: View, widthPx: Int, heightPx: Int): Bitmap {
@@ -85,7 +85,7 @@ class GlanceWidgetRenderTest {
             id,
             WidgetConfig(
                 type = WidgetType.GRAPH,
-                users = listOf("crqch"),
+                users = listOf(com.crqch.gitgut.data.DemoData.PRIMARY_USER),
                 font = WidgetFont.PLUS_JAKARTA_SANS,
                 paddingDp = 10,
                 cornerRadiusDp = 20,
@@ -121,7 +121,7 @@ class GlanceWidgetRenderTest {
             id,
             WidgetConfig(
                 type = WidgetType.GRAPH,
-                users = listOf("crqch"),
+                users = listOf(com.crqch.gitgut.data.DemoData.PRIMARY_USER),
                 font = WidgetFont.INTER,
                 showMonthLabels = true,
                 paddingDp = 12,
@@ -153,7 +153,7 @@ class GlanceWidgetRenderTest {
             id,
             WidgetConfig(
                 type = WidgetType.NUMBER,
-                users = listOf("crqch"),
+                users = listOf(com.crqch.gitgut.data.DemoData.PRIMARY_USER),
                 font = WidgetFont.JETBRAINS_MONO,
                 showCaption = true,
                 paddingDp = 12,

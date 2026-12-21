@@ -76,7 +76,7 @@ class ScreenshotTest {
         Locale.setDefault(Locale.US)
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         context = ApplicationProvider.getApplicationContext()
-        seedCrqch(context)
+        seedPrimary(context)
     }
 
     @Test
@@ -90,6 +90,10 @@ class ScreenshotTest {
 
     @Test
     fun configGraphTop() {
+        WidgetConfigStore(context).save(
+            101,
+            WidgetConfig(type = WidgetType.GRAPH, users = listOf(DemoData.PRIMARY_USER)),
+        )
         val viewModel = WidgetConfigViewModel(context as android.app.Application, 101, WidgetType.GRAPH)
         composeRule.setContent {
             GitgutTheme(dynamicColor = false) { WidgetConfigScreen(viewModel = viewModel, onCancel = {}) }
@@ -100,6 +104,10 @@ class ScreenshotTest {
 
     @Test
     fun configCustomColors() {
+        WidgetConfigStore(context).save(
+            102,
+            WidgetConfig(type = WidgetType.GRAPH, users = listOf(DemoData.PRIMARY_USER)),
+        )
         val viewModel = WidgetConfigViewModel(context as android.app.Application, 102, WidgetType.GRAPH)
         viewModel.selectTheme(ThemePreset.CUSTOM)
         viewModel.updateCustomColor(com.crqch.gitgut.ui.config.CustomColorField.LEVEL4, "#39D353")
@@ -115,9 +123,13 @@ class ScreenshotTest {
 
     @Test
     fun configFontsAndElements() {
+        WidgetConfigStore(context).save(
+            103,
+            WidgetConfig(type = WidgetType.GRAPH, users = listOf(DemoData.PRIMARY_USER)),
+        )
         val viewModel = WidgetConfigViewModel(context as android.app.Application, 103, WidgetType.GRAPH)
         viewModel.selectFont(WidgetFont.INTER_TIGHT)
-        viewModel.updateConfig { it.copy(showMonthLabels = true, customLabel = "crqch") }
+        viewModel.updateConfig { it.copy(showMonthLabels = true) }
         composeRule.setContent {
             GitgutTheme(dynamicColor = false) { WidgetConfigScreen(viewModel = viewModel, onCancel = {}) }
         }
@@ -134,7 +146,7 @@ class ScreenshotTest {
             104,
             WidgetConfig(
                 type = WidgetType.NUMBER,
-                users = listOf("crqch"),
+                users = listOf(DemoData.PRIMARY_USER),
                 theme = ThemePreset.GITHUB_LIGHT,
                 font = WidgetFont.INTER,
                 showCaption = true,
@@ -153,10 +165,10 @@ class ScreenshotTest {
     @Test
     fun widgetShowcase() {
         val today = LocalDate.of(2026, 12, 21)
-        val calendars = DemoData.demoCalendars(today, listOf("crqch"))
+        val calendars = DemoData.demoCalendars(today, listOf(DemoData.PRIMARY_USER))
         val graphConfig = WidgetConfig(
             type = WidgetType.GRAPH,
-            users = listOf("crqch"),
+            users = listOf(DemoData.PRIMARY_USER),
             theme = ThemePreset.GITHUB_DARK,
             font = WidgetFont.PLUS_JAKARTA_SANS,
             paddingDp = 12,
@@ -176,7 +188,7 @@ class ScreenshotTest {
         val lightGraphData = graphData.copy(config = lightGraphConfig, theme = com.crqch.gitgut.config.ThemeResolver.resolve(context, lightGraphConfig, dark = false))
         val numberConfig = WidgetConfig(
             type = WidgetType.NUMBER,
-            users = listOf("crqch"),
+            users = listOf(DemoData.PRIMARY_USER),
             theme = ThemePreset.GITHUB_DARK,
             font = WidgetFont.JETBRAINS_MONO,
             showCaption = true,
@@ -262,12 +274,13 @@ class ScreenshotTest {
     }
 
     companion object {
-        fun seedCrqch(context: Context, fetchedAt: Long = System.currentTimeMillis()) {
+        fun seedPrimary(context: Context, fetchedAt: Long = System.currentTimeMillis()) {
             val today = LocalDate.now()
-            val demo = DemoData.demoCalendar(today, "crqch")
-            CalendarCache.write(context, ContributionCalendar("crqch", demo.days, fetchedAt))
-            StatusStore.delete(context, "crqch")
-            seedAvatar(context, "crqch")
+            val user = DemoData.PRIMARY_USER
+            val demo = DemoData.demoCalendar(today, user)
+            CalendarCache.write(context, ContributionCalendar(user, demo.days, fetchedAt))
+            StatusStore.delete(context, user)
+            seedAvatar(context, user)
         }
 
         fun seedAvatar(context: Context, username: String) {

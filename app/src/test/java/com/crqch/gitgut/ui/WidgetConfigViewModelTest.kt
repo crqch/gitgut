@@ -53,13 +53,16 @@ class WidgetConfigViewModelTest {
         listOf(301, 302, 303, 304).forEach { id ->
             store.delete(id)
         }
-        listOf("crqch", "alice", "bob", "ghost").forEach { user ->
+        listOf(DemoData.PRIMARY_USER, "alice", "bob", "ghost").forEach { user ->
             CalendarCache.delete(app, user)
             AvatarStore.delete(app, user)
             StatusStore.delete(app, user)
         }
-        seedCalendar("crqch", DemoData.demoCalendar(LocalDate.now(), "crqch").days, fresh = true)
+        seedCalendar(DemoData.PRIMARY_USER, DemoData.demoCalendar(LocalDate.now(), DemoData.PRIMARY_USER).days, fresh = true)
     }
+
+    private val primary = DemoData.PRIMARY_USER
+    private fun demoTotal(): Int = DemoData.demoCalendar(LocalDate.now(), primary).total
 
     private fun seedCalendar(username: String, days: List<ContributionDay>, fresh: Boolean) {
         CalendarCache.write(
@@ -111,19 +114,29 @@ class WidgetConfigViewModelTest {
     }
 
     @Test
-    fun initialPreviewUsesCachedCalendarWithoutFetching() {
+    fun newWidgetStartsWithNoUsersAndAddingCachedUserNeedsNoNetwork() {
         val source = FakeSource()
         val vm = viewModel(301, WidgetType.GRAPH, source)
         val state = vm.uiState.value
-        assertEquals(listOf("crqch"), state.config.users)
+        assertEquals(emptyList<String>(), state.config.users)
         assertEquals(0, state.previewSizeIndex)
-        assertEquals(2924, state.previewData!!.total)
-        assertEquals("crqch's contributions", state.previewData!!.title)
-        assertEquals("2,924", state.previewData!!.totalText)
-        assertTrue(state.previewData!!.contentDescription.contains("crqch's contributions, 2,924 contributions"))
+        assertEquals("GitHub's contributions", state.previewData!!.title)
+        assertEquals("Add a GitHub username in widget settings", state.previewData!!.emptyMessage)
+        assertFalse(state.canSave)
         assertFalse(state.previewLoading)
         assertTrue(source.calls.isEmpty())
-        assertTrue(state.canSave)
+
+        vm.setUserInput(primary)
+        vm.addUser()
+        val added = vm.uiState.value
+        assertEquals(listOf(primary), added.config.users)
+        assertEquals(demoTotal(), added.previewData!!.total)
+        assertEquals("$primary's contributions", added.previewData!!.title)
+        val formatted = com.crqch.gitgut.data.ContributionMath.formatCount(demoTotal(), Locale.US)
+        assertEquals(formatted, added.previewData!!.totalText)
+        assertTrue(added.previewData!!.contentDescription.contains("$primary's contributions, $formatted contributions"))
+        assertTrue(added.canSave)
+        assertTrue(source.calls.isEmpty())
     }
 
     @Test
@@ -134,15 +147,19 @@ class WidgetConfigViewModelTest {
         vm.setUserInput("bad_user!")
         vm.addUser()
         assertNotNull(vm.uiState.value.userInputError)
-        assertEquals(listOf("crqch"), vm.uiState.value.config.users)
+        assertEquals(emptyList<String>(), vm.uiState.value.config.users)
+
+        vm.setUserInput(primary)
+        vm.addUser()
+        assertEquals(listOf(primary), vm.uiState.value.config.users)
 
         vm.setUserInput("ALICE")
         vm.addUser()
         assertEquals("", vm.uiState.value.userInput)
         assertNull(vm.uiState.value.userInputError)
-        assertEquals(listOf("crqch", "ALICE"), vm.uiState.value.config.users)
+        assertEquals(listOf(primary, "ALICE"), vm.uiState.value.config.users)
 
-        waitFor { !vm.uiState.value.previewLoading && vm.uiState.value.previewData?.total == 2934 }
+        waitFor { !vm.uiState.value.previewLoading && vm.uiState.value.previewData?.total == demoTotal() + 10 }
         assertEquals(listOf("ALICE"), source.calls)
 
         // Duplicate (case-insensitive) is rejected without another network call.
@@ -152,17 +169,17 @@ class WidgetConfigViewModelTest {
         assertEquals(1, source.calls.size)
 
         vm.makePrimary("ALICE")
-        assertEquals(listOf("ALICE", "crqch"), vm.uiState.value.config.users)
+        assertEquals(listOf("ALICE", primary), vm.uiState.value.config.users)
         assertEquals("ALICE's contributions", vm.uiState.value.previewData!!.title)
 
         vm.updateCustomLabel("alice + bob")
         assertEquals("alice + bob's contributions", vm.uiState.value.previewData!!.title)
 
         vm.removeUser("ALICE")
-        assertEquals(listOf("crqch"), vm.uiState.value.config.users)
+        assertEquals(listOf(primary), vm.uiState.value.config.users)
         assertEquals("alice + bob's contributions", vm.uiState.value.previewData!!.title)
 
-        vm.removeUser("crqch")
+        vm.removeUser(primary)
         assertTrue(vm.uiState.value.config.users.isEmpty())
         assertEquals("Add a GitHub username in widget settings", vm.uiState.value.previewData!!.emptyMessage)
         assertFalse(vm.uiState.value.canSave)
@@ -172,6 +189,8 @@ class WidgetConfigViewModelTest {
     fun failedUserFetchSurfacesFriendlyErrorAndKeepsCachedData() {
         val source = FakeSource(failFor = setOf("ghost"))
         val vm = viewModel(302, WidgetType.GRAPH, source)
+        vm.setUserInput(primary)
+        vm.addUser()
         vm.setUserInput("ghost")
         vm.addUser()
         waitFor { !vm.uiState.value.previewLoading }
@@ -179,8 +198,8 @@ class WidgetConfigViewModelTest {
         assertNotNull(issue)
         assertEquals("No GitHub user named @ghost", issue!!.message)
         // Cached primary data still renders.
-        assertEquals(2924, vm.uiState.value.previewData!!.total)
-        vm.removeUser("crqch")
+        assertEquals(demoTotal(), vm.uiState.value.previewData!!.total)
+        vm.removeUser(primary)
         assertEquals("No GitHub user named @ghost", vm.uiState.value.previewData!!.emptyMessage)
     }
 
@@ -249,6 +268,8 @@ class WidgetConfigViewModelTest {
     @Test
     fun savePersistsConfigSchedulesWorkAndUpdatesWidget() {
         val vm = viewModel(303, WidgetType.GRAPH)
+        vm.setUserInput(primary)
+        vm.addUser()
         vm.updateCustomLabel("alice + bob")
         vm.setRefreshInterval(12)
         vm.selectFont(WidgetFont.DM_SANS)
@@ -259,6 +280,7 @@ class WidgetConfigViewModelTest {
         val saved = WidgetConfigStore(app).get(303)
         assertNotNull(saved)
         assertEquals("alice + bob", saved!!.customLabel)
+        assertEquals(listOf(primary), saved.users)
         assertEquals(12, saved.refreshIntervalHours)
         assertEquals(WidgetFont.DM_SANS, saved.font)
         assertEquals(14, saved.paddingDp)
@@ -279,7 +301,7 @@ class WidgetConfigViewModelTest {
             301,
             WidgetConfig(
                 type = WidgetType.NUMBER,
-                users = listOf("crqch"),
+                users = listOf(primary),
                 theme = ThemePreset.GITHUB_LIGHT,
                 font = WidgetFont.INTER_TIGHT,
                 showCaption = false,

@@ -248,9 +248,21 @@ class WidgetConfigViewModel(
             return
         }
         val updated = WidgetConfigCodec.sanitize(state.config.copy(users = state.config.users + raw))
+        if (key !in cachedCalendars) {
+            CalendarCache.read(app, raw)?.let { cached ->
+                cachedCalendars[key] = cached
+                issues.remove(key)
+            }
+        }
         _uiState.update { it.copy(config = updated, userInput = "", userInputError = null) }
         rebuildPreview()
-        fetchUser(raw)
+        if (!hasFreshCache(raw)) fetchUser(raw)
+    }
+
+    private fun hasFreshCache(username: String): Boolean {
+        val cached = cachedCalendars[ContributionMath.normalizeUsername(username)] ?: return false
+        val maxAgeMs = _uiState.value.config.refreshIntervalHours * 3_600_000L
+        return System.currentTimeMillis() - cached.fetchedAt <= maxAgeMs
     }
 
     fun removeUser(username: String) {

@@ -64,7 +64,7 @@ class WidgetConfigTest {
     fun defaultsAreSensible() {
         val defaults = WidgetConfig()
         assertEquals(WidgetType.GRAPH, defaults.type)
-        assertEquals(listOf("crqch"), defaults.users)
+        assertEquals(emptyList<String>(), defaults.users)
         assertEquals(ThemePreset.GITHUB_DARK, defaults.theme)
         assertEquals(WidgetFont.PLUS_JAKARTA_SANS, defaults.font)
         assertEquals(6, defaults.refreshIntervalHours)
@@ -72,7 +72,7 @@ class WidgetConfigTest {
         assertTrue(defaults.showTitle)
         assertTrue(defaults.showTotal)
         assertFalse(defaults.showMonthLabels)
-        assertEquals("crqch's contributions", defaults.title())
+        assertEquals("GitHub's contributions", defaults.title())
     }
 
     @Test

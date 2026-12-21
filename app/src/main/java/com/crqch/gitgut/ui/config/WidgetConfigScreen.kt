@@ -835,7 +835,7 @@ private fun ElementsSection(
             )
             ToggleRow(
                 title = "Title",
-                subtitle = "e.g. crqch's contributions",
+                subtitle = "e.g. octocat's contributions",
                 checked = config.showTitle,
                 onCheckedChange = { checked -> onUpdateConfig { it.copy(showTitle = checked) } },
             )

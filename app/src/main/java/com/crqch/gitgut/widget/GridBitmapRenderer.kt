@@ -72,10 +72,9 @@ object GridBitmapRenderer {
             val fm = paint.fontMetrics
             val baseline = (layout.monthLabelHeightPx - (fm.descent - fm.ascent)) / 2f - fm.ascent
             var lastRight = -Float.MAX_VALUE
-            val pitch = geometry.cellPx + geometry.gapPx
             for (label in monthLabels(data.grid, locale)) {
                 val textWidth = paint.measureText(label.text)
-                var x = (label.weekIndex * pitch).toFloat()
+                var x = geometry.columnLeft(label.weekIndex).toFloat()
                 if (x + textWidth > width) x = max(0f, width - textWidth)
                 if (x < lastRight + 2f) continue
                 canvas.drawText(label.text, x, baseline, paint)
@@ -83,11 +82,8 @@ object GridBitmapRenderer {
             }
         }
 
-        val cell = geometry.cellPx
-        val gap = geometry.gapPx
-        val pitch = cell + gap
         val topOffset = layout.monthLabelHeightPx + layout.monthLabelGapPx
-        val radius = min(cell * 0.22f, cell / 2f)
+        val radius = min(min(geometry.cellWidthPx, geometry.cellHeightPx) * 0.22f, min(geometry.cellWidthPx, geometry.cellHeightPx) / 2f)
         val paints = Array(5) { level ->
             val hex = when (level) {
                 1 -> colors.level1
@@ -100,17 +96,20 @@ object GridBitmapRenderer {
         }
         val rect = RectF()
         for (week in 0 until geometry.columns) {
+            val left = geometry.columnLeft(week).toFloat()
+            val cellWidth = geometry.columnWidth(week).toFloat()
             for (day in 0 until geometry.rows) {
                 val level = if (week < data.grid.weeks && day < ContributionGrid.DAYS_PER_WEEK) {
                     data.grid.cell(week, day).level.coerceIn(0, 4)
                 } else {
                     0
                 }
-                val left = (week * pitch).toFloat()
-                val top = (topOffset + day * pitch).toFloat()
-                rect.set(left, top, left + cell, top + cell)
-                if (radius > 0.5f) {
-                    canvas.drawRoundRect(rect, radius, radius, paints[level])
+                val top = (topOffset + geometry.rowTop(day)).toFloat()
+                val cellHeight = geometry.rowHeight(day).toFloat()
+                rect.set(left, top, left + cellWidth, top + cellHeight)
+                val cellRadius = min(radius, min(cellWidth, cellHeight) / 2f)
+                if (cellRadius > 0.5f) {
+                    canvas.drawRoundRect(rect, cellRadius, cellRadius, paints[level])
                 } else {
                     canvas.drawRect(rect, paints[level])
                 }
