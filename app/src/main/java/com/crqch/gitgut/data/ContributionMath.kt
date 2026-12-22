@@ -109,8 +109,8 @@ object ContributionMath {
 
     /**
      * Build the 53-week matrix ending with the week that contains the latest day in the data (or
-     * [today] when there is no data). Days outside the data — including the missing slots of a
-     * partial first or last week — become empty cells so the grid always fills its rectangle.
+     * [today] when there is no data). Days outside the data (including the missing slots of a
+     * partial first or last week) become empty cells so the grid always fills its rectangle.
      */
     fun buildGrid(
         merged: MergedContributions,
@@ -169,7 +169,7 @@ object TitleFormatter {
 
     /**
      * ASCII apostrophe, always. Labels that already carry a possessive suffix ("alice's", "chris'")
-     * are not doubled; otherwise `'s` is appended — including to names ending in s ("chris's").
+     * are not doubled; otherwise `'s` is appended, including to names ending in s ("chris's").
      */
     fun possessive(label: String): String {
         val trimmed = label.trim()

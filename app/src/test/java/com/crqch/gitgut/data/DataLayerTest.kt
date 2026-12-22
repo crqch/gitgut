@@ -129,7 +129,7 @@ class DataLayerTest {
         val source = FakeSource(html = { throw GitHubException.Network("offline") })
         val result = ContributionRepository(source).refreshUser(context, "ghost") as UserRefreshResult.Failure
         assertNull(result.cached)
-        assertEquals("Offline — no cached data yet", result.status.errorMessage)
+        assertEquals("Offline, no cached data yet", result.status.errorMessage)
         assertEquals(ContributionRepository.KIND_NETWORK, result.status.errorKind)
     }
 

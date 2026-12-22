@@ -226,7 +226,7 @@ fun WidgetConfigScreen(
                 item(key = "about") {
                     Text(
                         text = "Tap the widget any time to refresh. Auto-refresh runs in the background via WorkManager. " +
-                            "Public GitHub data only — no account, token, ads or analytics.",
+                            "Public GitHub data only: no account, token, ads or analytics.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp),

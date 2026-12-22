@@ -43,7 +43,7 @@ object WidgetDataLoader {
                 val message = if (status?.hasError == true) {
                     status.errorMessage ?: ContributionRepository.friendlyMessageFor(kind)
                 } else {
-                    "No data yet — tap to refresh"
+                    "No data yet. Tap to refresh"
                 }
                 issues.add(UserIssue(username, kind, message))
             }
@@ -85,7 +85,7 @@ object WidgetDataLoader {
             config.users.isEmpty() ->
                 if (configured) "Add a GitHub username in widget settings" else "Tap to configure this widget"
             calendars.isEmpty() ->
-                issues.firstOrNull()?.message ?: "No data yet — tap to refresh"
+                issues.firstOrNull()?.message ?: "No data yet. Tap to refresh"
             else -> null
         }
 

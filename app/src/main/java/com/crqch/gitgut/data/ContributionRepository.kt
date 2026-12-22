@@ -127,7 +127,7 @@ class ContributionRepository(
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 val cached = CalendarCache.read(context, username)
                 val message = when {
-                    e is GitHubException.Network && cached == null -> "Offline — no cached data yet"
+                    e is GitHubException.Network && cached == null -> "Offline, no cached data yet"
                     e is ContributionParseException && cached == null ->
                         "GitHub changed its calendar page; try again later"
                     else -> e.friendlyMessage(username)
@@ -193,21 +193,21 @@ class ContributionRepository(
         fun Throwable.friendlyMessage(username: String): String = when (this) {
             is GitHubException.InvalidUsername -> "Not a valid GitHub username"
             is GitHubException.NotFound -> "No GitHub user named @$username"
-            is GitHubException.RateLimited -> "GitHub rate limit reached — try again later"
+            is GitHubException.RateLimited -> "GitHub rate limit reached. Try again later"
             is ContributionParseException -> "GitHub changed its calendar page; showing cached data"
-            is GitHubException.Network -> "Offline — showing cached data"
+            is GitHubException.Network -> "Offline, showing cached data"
             is GitHubException.Http -> "GitHub returned an error ($message)"
-            else -> "Could not refresh — showing cached data"
+            else -> "Could not refresh, showing cached data"
         }
 
         fun friendlyMessageFor(kind: String?): String = when (kind) {
             KIND_INVALID -> "Not a valid GitHub username"
             KIND_NOT_FOUND -> "GitHub user not found"
             KIND_RATE_LIMITED -> "GitHub rate limit reached"
-            KIND_NETWORK -> "Offline — no cached data yet"
+            KIND_NETWORK -> "Offline, no cached data yet"
             KIND_PARSE -> "GitHub calendar markup changed"
             KIND_HTTP -> "GitHub returned an error"
-            else -> "No data yet — tap to refresh"
+            else -> "No data yet. Tap to refresh"
         }
     }
 }

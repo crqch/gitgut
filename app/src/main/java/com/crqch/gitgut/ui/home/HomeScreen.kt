@@ -237,7 +237,7 @@ fun HomeScreen() {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "A tightly packed contribution graph and a big, honest number — right on your home screen.",
+                        text = "A tightly packed contribution graph and a big, honest number, right on your home screen.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 24.sp,
@@ -415,7 +415,7 @@ fun HomeScreen() {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         FeatureRow("Rolling 12-month calendar, not a calendar year")
                         FeatureRow("Multiple users merged into one graph and total")
-                        FeatureRow("Offline cache — a widget never blanks on a network error")
+                        FeatureRow("Offline cache: a widget never blanks on a network error")
                         FeatureRow("Refreshes every 6 hours by default, or tap to refresh")
                         FeatureRow("Independent settings per widget, cleaned up when removed")
                         FeatureRow("Public GitHub data only · no accounts, tokens, ads or analytics")

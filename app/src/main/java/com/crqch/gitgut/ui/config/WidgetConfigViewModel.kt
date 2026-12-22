@@ -209,7 +209,7 @@ class WidgetConfigViewModel(
                 is UserRefreshResult.Failure -> {
                     result.cached?.let { cachedCalendars[key] = it }
                     val message = if (result.error is GitHubException.Network && result.cached == null) {
-                        "Offline — no cached data yet"
+                        "Offline, no cached data yet"
                     } else {
                         result.error.friendlyMessage(username)
                     }
